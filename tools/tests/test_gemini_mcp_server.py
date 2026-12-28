@@ -15,7 +15,8 @@ SERVER = Path(__file__).resolve().parent.parent / "gemini_mcp_server.py"
 
 
 def _connect() -> Client:
-    env = {k: v for k, v in os.environ.items() if k != "GEMINI_API_KEY"}
+    # 空の値を渡し、backend/.env に実際のキーがあっても使わせない
+    env = {**os.environ, "GEMINI_API_KEY": ""}
     return Client(StdioServerParameters(command=sys.executable, args=[str(SERVER)], env=env))
 
 

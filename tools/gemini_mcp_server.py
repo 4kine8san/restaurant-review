@@ -2,18 +2,28 @@
 """Gemini MCP server for the restaurant-review project."""
 
 import os
+from pathlib import Path
 
 import google.generativeai as genai
+import truststore
+from dotenv import load_dotenv
 from mcp.server import MCPServer
+
+# ウイルス対策ソフトなどが HTTPS 通信を検査する環境でも接続できるよう、OS の証明書ストアで検証する
+truststore.inject_into_ssl()
+
+# API キーはアプリ本体と同じ backend/.env で管理する(設定済みの環境変数を優先)
+load_dotenv(Path(__file__).resolve().parent.parent / "backend" / ".env")
 
 mcp = MCPServer("gemini")
 
 
-def _model(model_name: str = "gemini-2.0-flash") -> genai.GenerativeModel:
+def _model(model_name: str = "gemini-3.5-flash") -> genai.GenerativeModel:
     key = os.environ.get("GEMINI_API_KEY")
     if not key:
-        raise RuntimeError("GEMINI_API_KEY environment variable is not set")
-    genai.configure(api_key=key)
+        raise RuntimeError("GEMINI_API_KEY is not set (backend/.env or environment variable)")
+    # 既定の gRPC は OS の証明書ストアを使えないため REST で通信する
+    genai.configure(api_key=key, transport="rest")
     return genai.GenerativeModel(model_name)
 
 

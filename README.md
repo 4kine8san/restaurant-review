@@ -15,7 +15,7 @@ ruff format .        # 整形
 cd backend && pytest # テスト
 ```
 
-MCP サーバー(`tools/gemini_mcp_server.py`)は依存パッケージを分けています。
+MCP サーバー(`tools/gemini_mcp_server.py`)は依存パッケージを分けています。Gemini の API キーは `backend/.env` の `GEMINI_API_KEY` に設定します(`.gitignore` の対象)。
 
 ```sh
 pip install -r tools/requirements_mcp.txt pytest
