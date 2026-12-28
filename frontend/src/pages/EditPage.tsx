@@ -77,6 +77,7 @@ export default function EditPage() {
   const [saving, setSaving] = useState(false);
   const [autofilling, setAutofilling] = useState(false);
   const [restaurantId, setRestaurantId] = useState<number | null>(null);
+  const [hasTabelogRating, setHasTabelogRating] = useState(false);
 
   useEffect(() => {
     listMasters("genre")
@@ -105,6 +106,7 @@ export default function EditPage() {
             business_hours: r.business_hours ?? "",
             regular_holiday: r.regular_holiday ?? "",
           });
+          setHasTabelogRating(r.tabelog_id !== null && r.rating_overall !== null);
           setPhotos(r.photos ?? []);
           setRestaurantId(r.id);
         })
@@ -116,7 +118,9 @@ export default function EditPage() {
     setForm((prev) => ({ ...prev, [key]: value }));
 
   // 料理／サービス／雰囲気／CP／酒・ドリンクの平均を総合評価に自動反映
+  // 食べログから取り込んだ店は食べログの値を正とし、平均で上書きしない
   useEffect(() => {
+    if (hasTabelogRating) return;
     const subs = [
       form.rating_food,
       form.rating_service,
@@ -135,6 +139,7 @@ export default function EditPage() {
     form.rating_atmosphere,
     form.rating_cost_performance,
     form.rating_drinks,
+    hasTabelogRating,
   ]);
 
   const handleAutofill = async () => {
@@ -333,7 +338,9 @@ export default function EditPage() {
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">
                   総合評価
-                  <span className="ml-1 text-xs text-gray-400 font-normal">自動計算</span>
+                  <span className="ml-1 text-xs text-gray-400 font-normal">
+                    {hasTabelogRating ? "食べログの値" : "自動計算"}
+                  </span>
                 </label>
                 <div className="w-full border border-gray-200 rounded-lg px-3 py-2 bg-gray-50 text-sm text-gray-500">
                   {form.rating_overall !== null ? form.rating_overall.toFixed(1) : "-"}
