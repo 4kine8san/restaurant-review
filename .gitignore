@@ -224,3 +224,6 @@ frontend/.vite/
 # OS
 .DS_Store
 Thumbs.db
+
+# VS Code のローカル設定(共有しない)
+.vscode/
