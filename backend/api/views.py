@@ -24,6 +24,7 @@ from .schemas import AdminVerify, MasterCreate, PhotoReorder, RestaurantCreate, 
 logger = logging.getLogger(__name__)
 
 THUMBNAIL_SIZE = (300, 300)
+GEMINI_MODEL = "gemini-3.5-flash"
 
 
 def _get_db():
@@ -641,7 +642,7 @@ def _extract_store_info(search_text: str, name: str, api_key: str) -> dict:
     import google.generativeai as genai
 
     genai.configure(api_key=api_key)
-    model = genai.GenerativeModel("gemini-2.0-flash")
+    model = genai.GenerativeModel(GEMINI_MODEL)
     prompt = (
         f"以下の検索結果から「{name}」の店舗情報を抽出してください。\n"
         "情報が見当たらない場合はnullにし、JSONのみを返してください（説明文・コードブロック不要）。\n\n"
