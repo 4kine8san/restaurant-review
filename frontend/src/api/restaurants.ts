@@ -1,6 +1,11 @@
 import client from "./client";
 import { API_BASE_URL } from "../constants";
-import type { Restaurant, RestaurantListResponse, RestaurantFormData, AutofillResult } from "../types";
+import type {
+  Restaurant,
+  RestaurantListResponse,
+  RestaurantFormData,
+  AutofillResult,
+} from "../types";
 
 export interface ListParams {
   keyword?: string;
@@ -40,7 +45,10 @@ export async function autofillRestaurant(
   name: string,
   nearestStation: string
 ): Promise<AutofillResult> {
-  const { data } = await client.post<AutofillResult>("/restaurants/autofill/", { name, nearest_station: nearestStation });
+  const { data } = await client.post<AutofillResult>("/restaurants/autofill/", {
+    name,
+    nearest_station: nearestStation,
+  });
   return data;
 }
 

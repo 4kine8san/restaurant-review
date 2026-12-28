@@ -11,6 +11,6 @@ module.exports = {
   plugins: ["react-hooks", "@typescript-eslint"],
   rules: {
     "@typescript-eslint/no-unused-vars": ["error", { argsIgnorePattern: "^_" }],
-    "no-console": "warn",
+    "no-console": ["warn", { allow: ["error"] }],
   },
 };

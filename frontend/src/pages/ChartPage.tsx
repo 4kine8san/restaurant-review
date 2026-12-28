@@ -1,14 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import {
-  BarChart,
-  Bar,
-  XAxis,
-  YAxis,
-  CartesianGrid,
-  Tooltip,
-  ResponsiveContainer,
-} from "recharts";
+import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from "recharts";
 import client from "../api/client";
 
 type XAxisKey = "genre" | "scene" | "stars" | "visit_year" | "visit_month" | "prefecture";
@@ -81,9 +73,7 @@ export default function ChartPage() {
                   type="button"
                   onClick={() => setXAxis(o.value)}
                   className={`px-3 py-1.5 text-sm transition-colors ${
-                    xAxis === o.value
-                      ? "bg-amber-600 text-white"
-                      : "hover:bg-gray-100"
+                    xAxis === o.value ? "bg-amber-600 text-white" : "hover:bg-gray-100"
                   }`}
                 >
                   {o.label}
@@ -101,9 +91,7 @@ export default function ChartPage() {
                   type="button"
                   onClick={() => setYAxis(o.value)}
                   className={`px-3 py-1.5 text-sm transition-colors ${
-                    yAxis === o.value
-                      ? "bg-amber-600 text-white"
-                      : "hover:bg-gray-100"
+                    yAxis === o.value ? "bg-amber-600 text-white" : "hover:bg-gray-100"
                   }`}
                 >
                   {o.label}
@@ -125,19 +113,14 @@ export default function ChartPage() {
           )}
 
           {loading ? (
-            <div className="flex justify-center py-24 text-gray-400 text-sm">
-              読み込み中...
-            </div>
+            <div className="flex justify-center py-24 text-gray-400 text-sm">読み込み中...</div>
           ) : data.length === 0 ? (
             <div className="flex justify-center py-24 text-gray-400 text-sm">
               データがありません
             </div>
           ) : (
             <ResponsiveContainer width="100%" height={420}>
-              <BarChart
-                data={data}
-                margin={{ top: 5, right: 20, left: 10, bottom: 70 }}
-              >
+              <BarChart data={data} margin={{ top: 5, right: 20, left: 10, bottom: 70 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
                 <XAxis
                   dataKey="label"
@@ -146,17 +129,10 @@ export default function ChartPage() {
                   interval={0}
                   tick={{ fontSize: 12, fill: "#6b7280" }}
                 />
-                <YAxis
-                  tick={{ fontSize: 12, fill: "#6b7280" }}
-                  allowDecimals={yAxis !== "count"}
-                />
+                <YAxis tick={{ fontSize: 12, fill: "#6b7280" }} allowDecimals={yAxis !== "count"} />
                 <Tooltip
                   formatter={(v) => [
-                    typeof v === "number"
-                      ? yAxis === "count"
-                        ? v
-                        : v.toFixed(2)
-                      : v,
+                    typeof v === "number" ? (yAxis === "count" ? v : v.toFixed(2)) : v,
                     yLabel,
                   ]}
                   contentStyle={{

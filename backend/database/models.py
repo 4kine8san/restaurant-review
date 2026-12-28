@@ -1,6 +1,18 @@
 from datetime import datetime
-from sqlalchemy import Column, Integer, String, Text, Numeric, LargeBinary, ForeignKey, DateTime, Index
+
+from sqlalchemy import (
+    Column,
+    DateTime,
+    ForeignKey,
+    Index,
+    Integer,
+    LargeBinary,
+    Numeric,
+    String,
+    Text,
+)
 from sqlalchemy.orm import relationship
+
 from .connection import Base
 
 
@@ -13,9 +25,7 @@ class Master(Base):
     sort_order = Column(Integer, default=0)
     deleted_at = Column(DateTime, nullable=True)
 
-    __table_args__ = (
-        Index("ix_masters_category", "category"),
-    )
+    __table_args__ = (Index("ix_masters_category", "category"),)
 
 
 class Restaurant(Base):
@@ -71,6 +81,4 @@ class Photo(Base):
 
     restaurant = relationship("Restaurant", back_populates="photos")
 
-    __table_args__ = (
-        Index("ix_photos_restaurant_id", "restaurant_id"),
-    )
+    __table_args__ = (Index("ix_photos_restaurant_id", "restaurant_id"),)

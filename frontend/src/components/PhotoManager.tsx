@@ -18,8 +18,7 @@ interface Props {
 
 // サーバー側で回転した画像をブラウザキャッシュ越しに再取得させるための
 // キャッシュバスター。回転量が画像内容と 1:1 対応するので rotation を使う。
-const versioned = (url: string, rotation: number) =>
-  rotation ? `${url}?v=${rotation}` : url;
+const versioned = (url: string, rotation: number) => (rotation ? `${url}?v=${rotation}` : url);
 
 export default function PhotoManager({ restaurantId, photos, onChange }: Props) {
   const fileRef = useRef<HTMLInputElement>(null);
@@ -55,7 +54,9 @@ export default function PhotoManager({ restaurantId, photos, onChange }: Props) 
         setError(
           images.length > 1
             ? `${images[i].name}: ${err instanceof Error ? err.message : "アップロードに失敗しました"}`
-            : err instanceof Error ? err.message : "アップロードに失敗しました"
+            : err instanceof Error
+              ? err.message
+              : "アップロードに失敗しました"
         );
       }
     }
@@ -90,7 +91,9 @@ export default function PhotoManager({ restaurantId, photos, onChange }: Props) 
   const handleRotate = async (photo: PhotoMeta) => {
     try {
       await rotatePhoto(photo.id);
-      onChange(photos.map((p) => (p.id === photo.id ? { ...p, rotation: (photo.rotation + 90) % 360 } : p)));
+      onChange(
+        photos.map((p) => (p.id === photo.id ? { ...p, rotation: (photo.rotation + 90) % 360 } : p))
+      );
     } catch (err) {
       setError(err instanceof Error ? err.message : "回転に失敗しました");
     }
@@ -100,7 +103,9 @@ export default function PhotoManager({ restaurantId, photos, onChange }: Props) 
     if (!confirm("この写真を削除しますか?")) return;
     try {
       await deletePhoto(photo.id);
-      const updated = photos.filter((p) => p.id !== photo.id).map((p, i) => ({ ...p, sort_order: i }));
+      const updated = photos
+        .filter((p) => p.id !== photo.id)
+        .map((p, i) => ({ ...p, sort_order: i }));
       onChange(updated);
       if (updated.length > 0) await reorderPhotos(updated.map((p) => p.id));
     } catch (err) {
@@ -198,9 +203,7 @@ export default function PhotoManager({ restaurantId, photos, onChange }: Props) 
 
       {error && <p className="text-red-500 text-sm">{error}</p>}
 
-      {photos.length > 0 && (
-        <p className="text-xs text-gray-400">ドラッグで並び替えできます</p>
-      )}
+      {photos.length > 0 && <p className="text-xs text-gray-400">ドラッグで並び替えできます</p>}
 
       {/* 写真グリッド */}
       <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
@@ -219,7 +222,9 @@ export default function PhotoManager({ restaurantId, photos, onChange }: Props) 
                 "relative group border rounded-lg overflow-hidden bg-gray-50 cursor-grab active:cursor-grabbing transition-all",
                 isDraggingThis ? "opacity-40 scale-95" : "",
                 isDropTarget ? "ring-2 ring-amber-500 scale-105" : "",
-              ].filter(Boolean).join(" ")}
+              ]
+                .filter(Boolean)
+                .join(" ")}
             >
               <img
                 src={versioned(thumbUrl(photo.id), photo.rotation)}

@@ -99,13 +99,17 @@ export default function DateInput({ value, onChange, className }: Props) {
   };
 
   const prevMonth = () => {
-    if (calMonth === 1) { setCalMonth(12); setCalYear((y) => y - 1); }
-    else setCalMonth((m) => m - 1);
+    if (calMonth === 1) {
+      setCalMonth(12);
+      setCalYear((y) => y - 1);
+    } else setCalMonth((m) => m - 1);
   };
 
   const nextMonth = () => {
-    if (calMonth === 12) { setCalMonth(1); setCalYear((y) => y + 1); }
-    else setCalMonth((m) => m + 1);
+    if (calMonth === 12) {
+      setCalMonth(1);
+      setCalYear((y) => y + 1);
+    } else setCalMonth((m) => m + 1);
   };
 
   const selectDay = (day: number) => {
@@ -174,8 +178,7 @@ export default function DateInput({ value, onChange, className }: Props) {
         {Array.from({ length: daysInMonth }, (_, i) => {
           const day = i + 1;
           const col = (firstDayOfWeek + i) % 7;
-          const isSelected =
-            selYear === calYear && selMonth === calMonth && selDay === day;
+          const isSelected = selYear === calYear && selMonth === calMonth && selDay === day;
           const isToday =
             today.getFullYear() === calYear &&
             today.getMonth() + 1 === calMonth &&
