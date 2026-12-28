@@ -15,6 +15,13 @@ ruff format .        # 整形
 cd backend && pytest # テスト
 ```
 
+MCP サーバー(`tools/gemini_mcp_server.py`)は依存パッケージを分けています。
+
+```sh
+pip install -r tools/requirements_mcp.txt pytest
+pytest tools/tests   # 起動とツール一覧の確認(API キー不要)
+```
+
 ```sh
 cd frontend
 npm run lint          # ESLint
