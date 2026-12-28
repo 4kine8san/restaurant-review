@@ -4,9 +4,9 @@
 import os
 
 import google.generativeai as genai
-from mcp.server.fastmcp import FastMCP
+from mcp.server import MCPServer
 
-mcp = FastMCP("gemini")
+mcp = MCPServer("gemini")
 
 
 def _model(model_name: str = "gemini-2.0-flash") -> genai.GenerativeModel:
