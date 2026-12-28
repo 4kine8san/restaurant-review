@@ -124,7 +124,11 @@ export default function ListPage({ isAdmin, onLogout, onLogin }: Props) {
                 >
                   + 新規登録
                 </button>
-                <button type="button" onClick={onLogout} className="text-sm text-gray-500 hover:text-gray-700">
+                <button
+                  type="button"
+                  onClick={onLogout}
+                  className="text-sm text-gray-500 hover:text-gray-700"
+                >
                   管理者終了
                 </button>
               </>
@@ -203,10 +207,7 @@ export default function ListPage({ isAdmin, onLogout, onLogin }: Props) {
             >
               JSON
             </a>
-            <Link
-              to="/chart"
-              className="text-xs text-amber-700 hover:underline"
-            >
+            <Link to="/chart" className="text-xs text-amber-700 hover:underline">
               グラフ
             </Link>
           </div>

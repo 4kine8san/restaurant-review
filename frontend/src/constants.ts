@@ -4,8 +4,9 @@ export const SCENES = ["朝", "昼", "夜", "持ち帰り", "その他"] as cons
 export type Scene = (typeof SCENES)[number];
 
 // 5.0 から 1.0 まで 0.1 刻み → 41 = (5.0 - 1.0) / 0.1 + 1
-export const RATING_OPTIONS = Array.from({ length: 41 }, (_, i) =>
-  Math.round((5.0 - i * 0.1) * 10) / 10
+export const RATING_OPTIONS = Array.from(
+  { length: 41 },
+  (_, i) => Math.round((5.0 - i * 0.1) * 10) / 10
 );
 export const STAR_OPTIONS = [5, 4, 3, 2, 1];
 

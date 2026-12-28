@@ -6,6 +6,7 @@ DATABASE_URL 等の環境変数が必要になる。実 DB へは接続しない
 処理を一切呼ばないため）が、import 時点で環境変数が要求されるので
 ここでダミー値を注入してから django.setup() を行う。
 """
+
 import os
 import sys
 from pathlib import Path

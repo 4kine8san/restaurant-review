@@ -21,7 +21,7 @@ from pathlib import Path
 
 import requests
 
-sys.stdout.reconfigure(encoding="utf-8") # type: ignore
+sys.stdout.reconfigure(encoding="utf-8")  # type: ignore
 
 # ──────────────────────────── 設定 ────────────────────────────
 
@@ -32,8 +32,8 @@ REVIEWS_JSON = TAKEOUT_DIR / "マップ（マイプレイス）" / "クチコミ
 PHOTOS_BASE = TAKEOUT_DIR / "Google フォト"
 
 # 写真マッチング条件
-GPS_MATCH_METERS = 150   # レビューのGPS座標から何m以内の写真を紐づけるか
-DATE_MATCH_DAYS = 180    # レビュー日から何日以内（前）の写真を紐づけるか
+GPS_MATCH_METERS = 150  # レビューのGPS座標から何m以内の写真を紐づけるか
+DATE_MATCH_DAYS = 180  # レビュー日から何日以内（前）の写真を紐づけるか
 MAX_PHOTOS_PER_REVIEW = 10  # 1件あたり最大アップロード枚数
 
 # 利用シーンのマッピング
@@ -48,6 +48,7 @@ SCENE_MAP = {
 }
 
 # ──────────────────────────── ユーティリティ ────────────────────────────
+
 
 def haversine(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
     """2点間の距離をメートルで返す（Haversine公式）"""
@@ -64,6 +65,7 @@ def log(msg: str) -> None:
 
 
 # ──────────────────────────── レビューのパース ────────────────────────────
+
 
 def parse_review(feature: dict) -> dict:
     props = feature["properties"]
@@ -128,6 +130,7 @@ def parse_review(feature: dict) -> dict:
 
 
 # ──────────────────────────── 写真インデックスの構築 ────────────────────────────
+
 
 def build_photo_index() -> list[tuple[Path, float, float, int]]:
     """
@@ -205,6 +208,7 @@ def find_matching_photos(
 
 # ──────────────────────────── API呼び出し ────────────────────────────
 
+
 def create_restaurant(payload: dict) -> int:
     resp = requests.post(f"{API_BASE}/restaurants/", json=payload, timeout=30)
     resp.raise_for_status()
@@ -225,6 +229,7 @@ def upload_photo(restaurant_id: int, img_path: Path) -> None:
 
 
 # ──────────────────────────── メイン処理 ────────────────────────────
+
 
 def main() -> None:
     dry_run = "--dry-run" in sys.argv
@@ -316,7 +321,7 @@ def main() -> None:
             errors.append((name, str(e)))
 
     # 結果サマリー
-    log(f"\n{'='*50}")
+    log(f"\n{'=' * 50}")
     log(f"完了: 成功 {success}件 / スキップ {skipped}件 / エラー {len(errors)}件")
     if not dry_run and not skip_photos:
         log(f"アップロード写真: 計 {photo_total}枚")

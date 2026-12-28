@@ -3,6 +3,7 @@
 DB・Django に依存せず、バリデーション境界（必須・max_length・ge/le・
 カスタムバリデータ）が ADR のレビュー観点 #16 通りに効くことを検証する。
 """
+
 from decimal import Decimal
 
 import pytest

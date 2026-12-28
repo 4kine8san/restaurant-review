@@ -4,6 +4,7 @@
 Django 設定は conftest.py で初期化済み（JsonResponse 利用のため）。
 DB 接続は一切行わず、_serialize_restaurant にはダミーオブジェクトを渡す。
 """
+
 import io
 import json
 from datetime import datetime

@@ -56,9 +56,9 @@ def _apply_filters(query, params):
     keyword = params.get("keyword", "").strip()
     if keyword:
         query = query.filter(
-            Restaurant.name.ilike(f"%{keyword}%") |
-            Restaurant.nearest_station.ilike(f"%{keyword}%") |
-            Restaurant.visit_date.ilike(f"%{keyword}%")
+            Restaurant.name.ilike(f"%{keyword}%")
+            | Restaurant.nearest_station.ilike(f"%{keyword}%")
+            | Restaurant.visit_date.ilike(f"%{keyword}%")
         )
     genre_id = params.get("genre_id")
     if genre_id and str(genre_id).isdigit():
@@ -131,19 +131,26 @@ def restaurant_list(request):
             page = min(page, max_page)
             restaurants = query.offset((page - 1) * per_page).limit(per_page).all()
 
-            return JsonResponse({
-                "total": total,
-                "page": page,
-                "per_page": per_page,
-                "items": [_serialize_restaurant(r) for r in restaurants],
-            })
+            return JsonResponse(
+                {
+                    "total": total,
+                    "page": page,
+                    "per_page": per_page,
+                    "items": [_serialize_restaurant(r) for r in restaurants],
+                }
+            )
 
         # POST
         try:
             data = RestaurantCreate.model_validate_json(request.body)
         except ValidationError as e:
             details = {str(err["loc"][-1]): err["msg"] for err in e.errors()}
-            logger.warning("validation error: POST %s body=%r details=%s", request.path, request.body[:500], details)
+            logger.warning(
+                "validation error: POST %s body=%r details=%s",
+                request.path,
+                request.body[:500],
+                details,
+            )
             return _error(msg.ERR_INVALID_INPUT, details=details)
 
         restaurant = Restaurant(**data.model_dump())
@@ -165,9 +172,11 @@ def restaurant_list(request):
 def restaurant_detail(request, pk: int):
     db = _get_db()
     try:
-        restaurant = db.query(Restaurant).filter(
-            Restaurant.id == pk, Restaurant.deleted_at.is_(None)
-        ).first()
+        restaurant = (
+            db.query(Restaurant)
+            .filter(Restaurant.id == pk, Restaurant.deleted_at.is_(None))
+            .first()
+        )
         if not restaurant:
             return _error(msg.ERR_RESTAURANT_NOT_FOUND, 404)
 
@@ -175,7 +184,8 @@ def restaurant_detail(request, pk: int):
             data = _serialize_restaurant(restaurant)
             data["photos"] = [
                 {"id": p.id, "sort_order": p.sort_order, "rotation": p.rotation}
-                for p in restaurant.photos if p.deleted_at is None
+                for p in restaurant.photos
+                if p.deleted_at is None
             ]
             return JsonResponse(data)
 
@@ -184,7 +194,12 @@ def restaurant_detail(request, pk: int):
                 patch = RestaurantUpdate.model_validate_json(request.body)
             except ValidationError as e:
                 details = {str(err["loc"][-1]): err["msg"] for err in e.errors()}
-                logger.warning("validation error: PUT %s body=%r details=%s", request.path, request.body[:500], details)
+                logger.warning(
+                    "validation error: PUT %s body=%r details=%s",
+                    request.path,
+                    request.body[:500],
+                    details,
+                )
                 return _error(msg.ERR_INVALID_INPUT, details=details)
             updates = patch.model_dump(exclude_unset=True)
             for field, value in updates.items():
@@ -229,20 +244,46 @@ def restaurant_export(request):
         # CSV
         output = io.StringIO()
         writer = csv.writer(output)
-        headers = ["ID", "名前", "最寄り駅", "ジャンル", "利用シーン", "星", "総合", "料理",
-                   "サービス", "雰囲気", "CP", "酒", "訪問日", "コメント", "備考", "登録日"]
+        headers = [
+            "ID",
+            "名前",
+            "最寄り駅",
+            "ジャンル",
+            "利用シーン",
+            "星",
+            "総合",
+            "料理",
+            "サービス",
+            "雰囲気",
+            "CP",
+            "酒",
+            "訪問日",
+            "コメント",
+            "備考",
+            "登録日",
+        ]
         writer.writerow(headers)
         for r in restaurants:
-            writer.writerow([
-                r.id, r.name, r.nearest_station or "",
-                r.genre.value if r.genre else "",
-                r.scene or "", r.stars or "",
-                r.rating_overall or "", r.rating_food or "",
-                r.rating_service or "", r.rating_atmosphere or "",
-                r.rating_cost_performance or "", r.rating_drinks or "",
-                r.visit_date or "", r.review_comment or "", r.notes or "",
-                r.created_at.strftime("%Y-%m-%d") if r.created_at else "",
-            ])
+            writer.writerow(
+                [
+                    r.id,
+                    r.name,
+                    r.nearest_station or "",
+                    r.genre.value if r.genre else "",
+                    r.scene or "",
+                    r.stars or "",
+                    r.rating_overall or "",
+                    r.rating_food or "",
+                    r.rating_service or "",
+                    r.rating_atmosphere or "",
+                    r.rating_cost_performance or "",
+                    r.rating_drinks or "",
+                    r.visit_date or "",
+                    r.review_comment or "",
+                    r.notes or "",
+                    r.created_at.strftime("%Y-%m-%d") if r.created_at else "",
+                ]
+            )
         response = HttpResponse(
             "\ufeff" + output.getvalue(),
             content_type="text/csv; charset=utf-8-sig",
@@ -266,9 +307,11 @@ def photo_upload(request):
             return _error(msg.ERR_PHOTO_RESTAURANT_ID)
         restaurant_id = int(restaurant_id)
 
-        restaurant = db.query(Restaurant).filter(
-            Restaurant.id == restaurant_id, Restaurant.deleted_at.is_(None)
-        ).first()
+        restaurant = (
+            db.query(Restaurant)
+            .filter(Restaurant.id == restaurant_id, Restaurant.deleted_at.is_(None))
+            .first()
+        )
         if not restaurant:
             return _error(msg.ERR_RESTAURANT_NOT_FOUND, 404)
 
@@ -286,10 +329,14 @@ def photo_upload(request):
 
         thumbnail_bytes = _make_thumbnail(image_bytes)
 
-        next_sort_order = db.query(Photo).filter(
-            Photo.restaurant_id == restaurant_id,
-            Photo.deleted_at.is_(None),
-        ).count()
+        next_sort_order = (
+            db.query(Photo)
+            .filter(
+                Photo.restaurant_id == restaurant_id,
+                Photo.deleted_at.is_(None),
+            )
+            .count()
+        )
 
         photo_obj = Photo(
             restaurant_id=restaurant_id,
@@ -386,7 +433,12 @@ def photo_reorder(request):
             data = PhotoReorder.model_validate_json(request.body)
         except ValidationError as e:
             details = {str(err["loc"][-1]): err["msg"] for err in e.errors()}
-            logger.warning("validation error: PUT %s body=%r details=%s", request.path, request.body[:500], details)
+            logger.warning(
+                "validation error: PUT %s body=%r details=%s",
+                request.path,
+                request.body[:500],
+                details,
+            )
             return _error(msg.ERR_PHOTO_IDS_INVALID, details=details)
 
         for i, photo_id in enumerate(data.photo_ids):
@@ -415,24 +467,38 @@ def master_list(request):
             if category:
                 query = query.filter(Master.category == category)
             masters = query.order_by(Master.sort_order).all()
-            return JsonResponse({
-                "items": [
-                    {"id": m.id, "category": m.category, "value": m.value, "sort_order": m.sort_order}
-                    for m in masters
-                ]
-            })
+            return JsonResponse(
+                {
+                    "items": [
+                        {
+                            "id": m.id,
+                            "category": m.category,
+                            "value": m.value,
+                            "sort_order": m.sort_order,
+                        }
+                        for m in masters
+                    ]
+                }
+            )
 
         try:
             data = MasterCreate.model_validate_json(request.body)
         except ValidationError as e:
             details = {str(err["loc"][-1]): err["msg"] for err in e.errors()}
-            logger.warning("validation error: POST %s body=%r details=%s", request.path, request.body[:500], details)
+            logger.warning(
+                "validation error: POST %s body=%r details=%s",
+                request.path,
+                request.body[:500],
+                details,
+            )
             return _error(msg.ERR_INVALID_INPUT, details=details)
         master = Master(**data.model_dump())
         db.add(master)
         db.commit()
         db.refresh(master)
-        return JsonResponse({"id": master.id, "category": master.category, "value": master.value}, status=201)
+        return JsonResponse(
+            {"id": master.id, "category": master.category, "value": master.value}, status=201
+        )
     except Exception:
         logger.exception("%s %s", request.method, request.path)
         db.rollback()
@@ -547,6 +613,7 @@ def restaurant_stats(request):
 # Autofill helpers
 # ---------------------------------------------------------------------------
 
+
 def _brave_search(query: str, api_key: str) -> str:
     params = urllib.parse.urlencode({"q": query, "count": 5})
     url = f"https://api.search.brave.com/res/v1/web/search?{params}"
@@ -621,7 +688,9 @@ def restaurant_autofill(request):
         return _error(msg.ERR_AUTOFILL_GEMINI_KEY_NOT_SET, 500)
 
     try:
-        query = " ".join(filter(None, [name, nearest_station, "住所", "電話番号", "営業時間", "定休日"]))
+        query = " ".join(
+            filter(None, [name, nearest_station, "住所", "電話番号", "営業時間", "定休日"])
+        )
         search_text = _brave_search(query, brave_key)
         info = _extract_store_info(search_text, name, gemini_key)
         return JsonResponse(info)

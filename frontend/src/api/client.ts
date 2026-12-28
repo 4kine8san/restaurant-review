@@ -11,13 +11,18 @@ client.interceptors.response.use(
     const status = err.response?.status;
     const serverMessage = err.response?.data?.error;
 
-    console.error(`[API] ${method} ${url} → ${status ?? "network error"}`, err.response?.data ?? err.message);
+    console.error(
+      `[API] ${method} ${url} → ${status ?? "network error"}`,
+      err.response?.data ?? err.message
+    );
 
     let message: string;
     if (serverMessage) {
       const details = err.response?.data?.details as Record<string, string> | undefined;
       message = details
-        ? `${serverMessage}\n${Object.entries(details).map(([k, v]) => `・${k}: ${v}`).join("\n")}`
+        ? `${serverMessage}\n${Object.entries(details)
+            .map(([k, v]) => `・${k}: ${v}`)
+            .join("\n")}`
         : serverMessage;
     } else if (status) {
       message = `通信エラーが発生しました (HTTP ${status}: ${method} ${url})`;
