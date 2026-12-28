@@ -209,6 +209,22 @@ def find_matching_photos(
 # ──────────────────────────── API呼び出し ────────────────────────────
 
 
+def fetch_existing_names() -> set[str]:
+    """登録済みレストランの店名を全ページ分取得する（1ページの件数はサーバー側で固定）"""
+    names: set[str] = set()
+    page = 1
+    while True:
+        resp = requests.get(
+            f"{API_BASE}/restaurants/", params={"page": page, "order": "name_asc"}, timeout=10
+        )
+        resp.raise_for_status()
+        data = resp.json()
+        names.update(item["name"] for item in data["items"])
+        if page * data["per_page"] >= data["total"]:
+            return names
+        page += 1
+
+
 def create_restaurant(payload: dict) -> int:
     resp = requests.post(f"{API_BASE}/restaurants/", json=payload, timeout=30)
     resp.raise_for_status()
@@ -258,10 +274,7 @@ def main() -> None:
     existing_names: set[str] = set()
     if not dry_run:
         try:
-            r = requests.get(f"{API_BASE}/restaurants/?per_page=9999", timeout=10)
-            r.raise_for_status()
-            data = r.json()
-            existing_names = {item["name"] for item in data.get("items", [])}
+            existing_names = fetch_existing_names()
             if existing_names:
                 log(f"既存レストラン {len(existing_names)} 件を検出。同名はスキップします。\n")
         except requests.ConnectionError:
