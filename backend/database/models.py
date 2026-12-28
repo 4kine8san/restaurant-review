@@ -1,16 +1,18 @@
 from datetime import datetime
+
 from sqlalchemy import (
     Column,
+    DateTime,
+    ForeignKey,
+    Index,
     Integer,
+    LargeBinary,
+    Numeric,
     String,
     Text,
-    Numeric,
-    LargeBinary,
-    ForeignKey,
-    DateTime,
-    Index,
 )
 from sqlalchemy.orm import relationship
+
 from .connection import Base
 
 

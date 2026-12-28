@@ -1,8 +1,9 @@
 import os
 from logging.config import fileConfig
-from sqlalchemy import engine_from_config, pool
+
 from alembic import context
 from dotenv import load_dotenv
+from sqlalchemy import engine_from_config, pool
 
 load_dotenv()
 
@@ -12,7 +13,7 @@ config.set_main_option("sqlalchemy.url", os.environ["DATABASE_URL"])
 if config.config_file_name is not None:
     fileConfig(config.config_file_name)
 
-from database.models import Base
+from database.models import Base  # noqa: E402  (.env を読み込んでから import する)
 
 target_metadata = Base.metadata
 

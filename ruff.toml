@@ -1,5 +1,7 @@
 target-version = "py312"
 line-length = 100
+# 自作モジュール(api, config, database)を判別するための import 起点
+src = ["backend", "tools"]
 
 [lint]
 select = [

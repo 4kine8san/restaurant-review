@@ -43,7 +43,7 @@ export default function ListPage({ isAdmin, onLogout, onLogin }: Props) {
     } finally {
       setLoading(false);
     }
-  }, [state.params]);
+  }, [state.params, update]);
 
   useEffect(() => {
     listMasters("genre")

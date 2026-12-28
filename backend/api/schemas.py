@@ -1,5 +1,5 @@
-from typing import Optional
 from decimal import Decimal
+
 from pydantic import BaseModel, Field, field_validator
 
 _VALID_SCENES = {"", "朝", "昼", "夜", "持ち帰り", "その他"}
@@ -7,36 +7,36 @@ _VALID_SCENES = {"", "朝", "昼", "夜", "持ち帰り", "その他"}
 
 class RestaurantCreate(BaseModel):
     name: str = Field(..., min_length=1, max_length=200)
-    nearest_station: Optional[str] = Field(None, max_length=100)
-    genre_id: Optional[int] = Field(None, ge=1)
-    scene: Optional[str] = Field(None, max_length=50)
-    stars: Optional[int] = Field(None, ge=1, le=5)
-    rating_overall: Optional[Decimal] = Field(None, ge=Decimal("1.0"), le=Decimal("5.0"))
-    rating_food: Optional[Decimal] = Field(None, ge=Decimal("1.0"), le=Decimal("5.0"))
-    rating_service: Optional[Decimal] = Field(None, ge=Decimal("1.0"), le=Decimal("5.0"))
-    rating_atmosphere: Optional[Decimal] = Field(None, ge=Decimal("1.0"), le=Decimal("5.0"))
-    rating_cost_performance: Optional[Decimal] = Field(None, ge=Decimal("1.0"), le=Decimal("5.0"))
-    rating_drinks: Optional[Decimal] = Field(None, ge=Decimal("1.0"), le=Decimal("5.0"))
-    visit_date: Optional[str] = Field(None, max_length=20)
-    review_comment: Optional[str] = Field(None, max_length=5000)
-    notes: Optional[str] = Field(None, max_length=2000)
-    tabelog_id: Optional[str] = Field(None, max_length=20)
-    prefecture: Optional[str] = Field(None, max_length=50)
-    address: Optional[str] = Field(None, max_length=300)
-    phone: Optional[str] = Field(None, max_length=30)
-    business_hours: Optional[str] = Field(None, max_length=500)
-    regular_holiday: Optional[str] = Field(None, max_length=100)
+    nearest_station: str | None = Field(None, max_length=100)
+    genre_id: int | None = Field(None, ge=1)
+    scene: str | None = Field(None, max_length=50)
+    stars: int | None = Field(None, ge=1, le=5)
+    rating_overall: Decimal | None = Field(None, ge=Decimal("1.0"), le=Decimal("5.0"))
+    rating_food: Decimal | None = Field(None, ge=Decimal("1.0"), le=Decimal("5.0"))
+    rating_service: Decimal | None = Field(None, ge=Decimal("1.0"), le=Decimal("5.0"))
+    rating_atmosphere: Decimal | None = Field(None, ge=Decimal("1.0"), le=Decimal("5.0"))
+    rating_cost_performance: Decimal | None = Field(None, ge=Decimal("1.0"), le=Decimal("5.0"))
+    rating_drinks: Decimal | None = Field(None, ge=Decimal("1.0"), le=Decimal("5.0"))
+    visit_date: str | None = Field(None, max_length=20)
+    review_comment: str | None = Field(None, max_length=5000)
+    notes: str | None = Field(None, max_length=2000)
+    tabelog_id: str | None = Field(None, max_length=20)
+    prefecture: str | None = Field(None, max_length=50)
+    address: str | None = Field(None, max_length=300)
+    phone: str | None = Field(None, max_length=30)
+    business_hours: str | None = Field(None, max_length=500)
+    regular_holiday: str | None = Field(None, max_length=100)
 
     @field_validator("scene")
     @classmethod
-    def scene_must_be_valid(cls, v: Optional[str]) -> Optional[str]:
+    def scene_must_be_valid(cls, v: str | None) -> str | None:
         if v is not None and v not in _VALID_SCENES:
             raise ValueError(f"scene は {sorted(_VALID_SCENES)} のいずれかである必要があります")
         return v
 
 
 class RestaurantUpdate(RestaurantCreate):
-    name: Optional[str] = Field(None, min_length=1, max_length=200)
+    name: str | None = Field(None, min_length=1, max_length=200)
 
 
 class MasterCreate(BaseModel):

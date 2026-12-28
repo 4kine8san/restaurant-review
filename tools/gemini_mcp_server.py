@@ -2,6 +2,7 @@
 """Gemini MCP server for the restaurant-review project."""
 
 import os
+
 import google.generativeai as genai
 from mcp.server.fastmcp import FastMCP
 
