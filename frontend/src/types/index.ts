@@ -32,6 +32,7 @@ export interface Restaurant {
   phone: string | null;
   business_hours: string | null;
   regular_holiday: string | null;
+  tabelog_id: string | null;
   thumbnail_url: string | null;
   photo_count: number;
   created_at: string | null;
