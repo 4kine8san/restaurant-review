@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "gemini": {
+      "type": "stdio",
+      "command": "python",
+      "args": ["tools/gemini_mcp_server.py"]
+    }
+  }
+}

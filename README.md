@@ -16,6 +16,7 @@ cd backend && pytest # テスト
 ```
 
 MCP サーバー(`tools/gemini_mcp_server.py`)は依存パッケージを分けています。Gemini の API キーは `backend/.env` の `GEMINI_API_KEY` に設定します(`.gitignore` の対象)。
+Claude Code ではこのリポジトリのフォルダーで起動し、初回の確認で `gemini` を承認すると使えます(設定は `.mcp.json`)。
 
 ```sh
 pip install -r tools/requirements_mcp.txt pytest
