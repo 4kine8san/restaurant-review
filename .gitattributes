@@ -1,0 +1,3 @@
+# Windows でも formatter と同じ LF で扱う
+* text=auto eol=lf
+*.bat text eol=crlf
