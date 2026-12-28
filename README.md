@@ -28,4 +28,5 @@ cd frontend
 npm run lint          # ESLint
 npm run format        # Prettier で整形
 npm run format:check  # 整形済みかの確認のみ
+npm test              # テスト
 ```
