@@ -116,7 +116,6 @@ def test_overall_rating_is_rounded_like_the_screen():
     assert takeout.parse_review(make_feature(questions=questions))["rating_overall"] == 3.3
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="RR-B12: 訪問日が UTC のまま")
 def test_visit_date_is_in_japan_time():
     feature = make_feature(date="2026-05-01T20:00:00Z")  # 日本時間では 5月2日 5:00
     assert takeout.parse_review(feature)["visit_date"] == "2026/05/02"

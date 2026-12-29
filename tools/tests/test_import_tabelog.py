@@ -7,9 +7,7 @@ import pytest
 
 import import_tabelog as tabelog
 
-INITIAL_MIGRATION = (
-    Path(__file__).resolve().parents[2] / "backend/migrations/versions/0001_initial.py"
-)
+MIGRATIONS = Path(__file__).resolve().parents[2] / "backend/migrations/versions"
 
 
 @pytest.mark.parametrize(
@@ -116,9 +114,14 @@ def test_review_comment(title, comment, expected):
     assert review["review_comment"] == expected
 
 
-@pytest.mark.xfail(
-    strict=True, raises=AssertionError, reason="RR-B2: 初期データに無いジャンルへ変換する"
-)
 def test_every_mapped_genre_exists_in_initial_data():
-    initial = set(re.findall(r"\('genre', '(.+?)'", INITIAL_MIGRATION.read_text("utf-8")))
-    assert set(tabelog.GENRE_MAP.values()) - initial == set()
+    initial = (MIGRATIONS / "0001_initial.py").read_text("utf-8")
+    added = (MIGRATIONS / "0005_add_genres.py").read_text("utf-8")
+    genres = re.findall(r"\('genre', '(.+?)'", initial) + re.findall(r'\("(.+?)", \d+\)', added)
+    assert set(tabelog.GENRE_MAP.values()) - set(genres) == set()
+
+
+def test_genre_missing_from_master_becomes_other_with_warning(capsys):
+    review = parse(**{"エリア/ジャンル": "（新宿/カレー）"})
+    assert (review["genre_id"], review["_mapped_genre"]) == (99, "その他")
+    assert "ジャンル「カレー」がマスタにありません(寿司屋)" in capsys.readouterr().out

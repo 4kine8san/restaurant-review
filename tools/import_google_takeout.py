@@ -16,7 +16,7 @@ Google Takeout インポートスクリプト
 import json
 import math
 import sys
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import requests
@@ -35,6 +35,9 @@ PHOTOS_BASE = TAKEOUT_DIR / "Google フォト"
 GPS_MATCH_METERS = 150  # レビューのGPS座標から何m以内の写真を紐づけるか
 DATE_MATCH_DAYS = 180  # レビュー日から何日以内（前）の写真を紐づけるか
 MAX_PHOTOS_PER_REVIEW = 10  # 1件あたり最大アップロード枚数
+
+# Takeout の日時は UTC。訪問日は日本の日付にする
+JST = timezone(timedelta(hours=9))
 
 # 利用シーンのマッピング
 SCENE_MAP = {
@@ -74,7 +77,7 @@ def parse_review(feature: dict) -> dict:
     coords = feature["geometry"]["coordinates"]  # [lng, lat]
 
     dt = datetime.fromisoformat(props["date"].replace("Z", "+00:00"))
-    visit_date = dt.strftime("%Y/%m/%d")
+    visit_date = dt.astimezone(JST).strftime("%Y/%m/%d")
 
     questions = {q["question"]: q for q in props.get("questions", [])}
 

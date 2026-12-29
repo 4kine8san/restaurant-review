@@ -59,8 +59,6 @@ def _require_ok(resp: requests.Response, what: str) -> None:
     raise RuntimeError(f"{what}: HTTP {resp.status_code} — {body}")
 
 
-# 食べログジャンル → マスタジャンル名 のマッピング
-# マスタに存在する値: 和食, 洋食, 中華, イタリアン, フレンチ, 焼肉, 寿司, ラーメン, 居酒屋, カフェ, その他
 PREFECTURE_MAP: dict[str, str] = {
     "hokkaido": "北海道",
     "aomori": "青森",
@@ -111,6 +109,11 @@ PREFECTURE_MAP: dict[str, str] = {
 }
 
 
+# マスタに無いジャンルを割り当てるときの行き先
+OTHER_GENRE = "その他"
+
+# 食べログジャンル → マスタジャンル名 のマッピング
+# 右辺の値は、バックエンドのマイグレーション(0001, 0005)がマスタに登録する
 GENRE_MAP: dict[str, str] = {
     # ラーメン系
     "ラーメン": "ラーメン",
@@ -350,7 +353,14 @@ def parse_row(row: dict, genre_name_to_id: dict[str, int]) -> dict:
     nearest, tabelog_genre = parse_area_genre(row.get("エリア/ジャンル", ""))
 
     # ジャンルマッピング（食べログ固有名 → マスタ名 → マスタ ID）
-    master_genre_name = GENRE_MAP.get(tabelog_genre, "その他")
+    master_genre_name = GENRE_MAP.get(tabelog_genre, OTHER_GENRE)
+    # 予行でマスタを取得できなかったとき(辞書が空)は、判断できないため警告しない
+    if genre_name_to_id and master_genre_name not in genre_name_to_id:
+        log(
+            f"  警告: ジャンル「{master_genre_name}」がマスタにありません({row['店名'].strip()})。"
+            f"「{OTHER_GENRE}」にします"
+        )
+        master_genre_name = OTHER_GENRE
     genre_id = genre_name_to_id.get(master_genre_name)
 
     # 評価（'-' は None）
