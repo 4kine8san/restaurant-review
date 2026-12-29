@@ -94,9 +94,10 @@ def test_invalid_field_is_explained(send):
     ("method", "path"),
     [("post", "restaurants/"), ("put", "photos/reorder/"), ("post", "masters/")],
 )
-@pytest.mark.xfail(raises=AssertionError, reason="RR-B13: 壊れた JSON が 500 エラーになる")
 def test_broken_json_is_bad_request(send, method, path):
-    assert send(method, path, "{").status_code == 400
+    response = send(method, path, "{")
+    assert response.status_code == 400
+    assert list(response.json()["details"]) == ["body"]
 
 
 # ── 絞り込み・並び順・ページ ─────────────────────────────
@@ -204,16 +205,16 @@ def test_stats_reject_unknown_axis(client, params):
     assert client.get("/api/stats/", params).status_code == 400
 
 
-@pytest.mark.xfail(raises=AssertionError, reason="RR-B4: 月が文字列順(10月, 1月, 2月)に並ぶ")
 def test_stats_sort_months_as_numbers(stats, create):
+    create()
     for month in ("10", "02", "01"):
         create(visit_date=f"2026/{month}/01")
-    assert [label for label, _ in stats("visit_month")] == ["1月", "2月", "10月"]
+    assert [label for label, _ in stats("visit_month")] == ["1月", "2月", "10月", "未設定"]
 
 
-@pytest.mark.xfail(raises=AssertionError, reason="RR-B4: 月の無い訪問日があると 500 エラーになる")
-def test_stats_accept_visit_date_without_month(stats, create):
-    create(visit_date="2026/")
+@pytest.mark.parametrize("visit_date", ["2026", "2026/", "2026/春", "2026/13/01"])
+def test_stats_accept_visit_date_without_month(stats, create, visit_date):
+    create(visit_date=visit_date)
     assert stats("visit_month") == [("未設定", 1)]
 
 
@@ -269,10 +270,15 @@ def test_broken_photo_is_rejected(upload):
     assert response.json()["error"] == msg.ERR_PHOTO_INVALID_FILE
 
 
-@pytest.mark.xfail(raises=AssertionError, reason="RR-B11: 写真の向き(EXIF)が失われる")
 def test_thumbnail_keeps_exif_orientation(client, upload):
     pk = upload(make_photo(size=(40, 20), orientation=6)).json()["id"]  # 6 = 90° 回して表示
     assert image_size(client, f"{pk}/thumb") == (20, 40)
+
+
+def test_rotate_starts_from_the_displayed_orientation(client, upload):
+    pk = upload(make_photo(size=(40, 20), orientation=6)).json()["id"]  # 縦長に見えている
+    client.put(f"/api/photos/{pk}/rotate/")
+    assert image_size(client, pk) == image_size(client, f"{pk}/thumb") == (40, 20)
 
 
 # ── 管理者の確認 ─────────────────────────────────────────
@@ -287,7 +293,6 @@ def test_admin_password_must_be_configured(send, monkeypatch):
     assert send("post", "admin/verify/", {"password": "pw"}).status_code == 500
 
 
-@pytest.mark.xfail(raises=TypeError, reason="RR-B7: 全角の誤入力が 500 エラーになる")
 def test_admin_password_with_japanese(send, monkeypatch):
     monkeypatch.setenv("ADMIN_PASSWORD", "pw")
     assert send("post", "admin/verify/", {"password": "ひみつ"}).status_code == 401
