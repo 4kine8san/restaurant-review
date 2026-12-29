@@ -12,7 +12,7 @@ from datetime import datetime
 from django.http import HttpResponse, JsonResponse
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_http_methods
-from PIL import Image
+from PIL import Image, ImageOps
 from pydantic import ValidationError
 
 from database.connection import SessionLocal
@@ -38,6 +38,27 @@ def _error(message: str, status: int = 400, details: dict | None = None):
     return JsonResponse(body, status=status)
 
 
+def _validation_error(request, e: ValidationError, message: str):
+    # JSON として壊れた入力では loc が空になる
+    details = {str(err["loc"][-1] if err["loc"] else "body"): err["msg"] for err in e.errors()}
+    logger.warning(
+        "validation error: %s %s body=%r details=%s",
+        request.method,
+        request.path,
+        request.body[:500],
+        details,
+    )
+    return _error(message, details=details)
+
+
+def _open_upright(image_bytes: bytes) -> Image.Image:
+    """画像を開き、EXIF に記録された向きを画素に反映して返す。
+
+    スマートフォンの写真は向きを EXIF だけに持つことがあり、保存し直すとそれが失われるため。
+    """
+    return ImageOps.exif_transpose(Image.open(io.BytesIO(image_bytes)))
+
+
 def _to_rgb(img: Image.Image) -> Image.Image:
     if img.mode in ("RGBA", "P", "LA"):
         return img.convert("RGB")
@@ -45,8 +66,7 @@ def _to_rgb(img: Image.Image) -> Image.Image:
 
 
 def _make_thumbnail(image_bytes: bytes) -> bytes:
-    img = Image.open(io.BytesIO(image_bytes))
-    img = _to_rgb(img)
+    img = _to_rgb(_open_upright(image_bytes))
     img.thumbnail(THUMBNAIL_SIZE)
     buf = io.BytesIO()
     img.save(buf, format="JPEG", quality=85)
@@ -145,14 +165,7 @@ def restaurant_list(request):
         try:
             data = RestaurantCreate.model_validate_json(request.body)
         except ValidationError as e:
-            details = {str(err["loc"][-1]): err["msg"] for err in e.errors()}
-            logger.warning(
-                "validation error: POST %s body=%r details=%s",
-                request.path,
-                request.body[:500],
-                details,
-            )
-            return _error(msg.ERR_INVALID_INPUT, details=details)
+            return _validation_error(request, e, msg.ERR_INVALID_INPUT)
 
         restaurant = Restaurant(**data.model_dump())
         db.add(restaurant)
@@ -194,14 +207,7 @@ def restaurant_detail(request, pk: int):
             try:
                 patch = RestaurantUpdate.model_validate_json(request.body)
             except ValidationError as e:
-                details = {str(err["loc"][-1]): err["msg"] for err in e.errors()}
-                logger.warning(
-                    "validation error: PUT %s body=%r details=%s",
-                    request.path,
-                    request.body[:500],
-                    details,
-                )
-                return _error(msg.ERR_INVALID_INPUT, details=details)
+                return _validation_error(request, e, msg.ERR_INVALID_INPUT)
             updates = patch.model_dump(exclude_unset=True)
             for field, value in updates.items():
                 setattr(restaurant, field, value)
@@ -405,8 +411,7 @@ def photo_rotate(request, pk: int):
         if not photo:
             return _error(msg.ERR_PHOTO_NOT_FOUND, 404)
 
-        img = Image.open(io.BytesIO(photo.image_data))
-        img = _to_rgb(img)
+        img = _to_rgb(_open_upright(photo.image_data))
         rotated = img.rotate(-90, expand=True)
         buf = io.BytesIO()
         rotated.save(buf, format="JPEG", quality=95)
@@ -433,14 +438,7 @@ def photo_reorder(request):
         try:
             data = PhotoReorder.model_validate_json(request.body)
         except ValidationError as e:
-            details = {str(err["loc"][-1]): err["msg"] for err in e.errors()}
-            logger.warning(
-                "validation error: PUT %s body=%r details=%s",
-                request.path,
-                request.body[:500],
-                details,
-            )
-            return _error(msg.ERR_PHOTO_IDS_INVALID, details=details)
+            return _validation_error(request, e, msg.ERR_PHOTO_IDS_INVALID)
 
         for i, photo_id in enumerate(data.photo_ids):
             db.query(Photo).filter(
@@ -485,14 +483,7 @@ def master_list(request):
         try:
             data = MasterCreate.model_validate_json(request.body)
         except ValidationError as e:
-            details = {str(err["loc"][-1]): err["msg"] for err in e.errors()}
-            logger.warning(
-                "validation error: POST %s body=%r details=%s",
-                request.path,
-                request.body[:500],
-                details,
-            )
-            return _error(msg.ERR_INVALID_INPUT, details=details)
+            return _validation_error(request, e, msg.ERR_INVALID_INPUT)
         master = Master(**data.model_dump())
         db.add(master)
         db.commit()
@@ -540,10 +531,20 @@ def admin_verify(request):
     if not admin_password:
         return _error(msg.ERR_ADMIN_PASSWORD_NOT_SET, 500)
 
-    # タイミング攻撃を避けるため定数時間比較を使う
-    if secrets.compare_digest(data.password, admin_password):
+    # タイミング攻撃を避けるため定数時間比較を使う。
+    # 日本語などを含む文字列は比較できず例外になるため、バイト列にして渡す
+    if secrets.compare_digest(data.password.encode(), admin_password.encode()):
         return JsonResponse({"ok": True})
     return JsonResponse({"ok": False, "error": "パスワードが違います"}, status=401)
+
+
+def _visit_month(visit_date: str | None) -> int | None:
+    """ "2026/05/01" なら 5。月が無い、または読み取れない訪問日は None。"""
+    parts = (visit_date or "").split("/")
+    if len(parts) < 2 or not parts[1].isdecimal():
+        return None
+    month = int(parts[1])
+    return month if 1 <= month <= 12 else None
 
 
 @require_http_methods(["GET"])
@@ -572,8 +573,8 @@ def restaurant_stats(request):
             elif x_axis == "visit_year":
                 label = r.visit_date[:4] if r.visit_date and len(r.visit_date) >= 4 else "未設定"
             elif x_axis == "visit_month":
-                parts = (r.visit_date or "").split("/")
-                label = f"{int(parts[1])}月" if len(parts) >= 2 else "未設定"
+                month = _visit_month(r.visit_date)
+                label = f"{month}月" if month else "未設定"
             else:  # prefecture
                 label = r.prefecture if r.prefecture else "その他"
 
@@ -597,8 +598,11 @@ def restaurant_stats(request):
 
         if x_axis == "stars":
             data.sort(key=lambda x: int(x["label"]) if x["label"].isdigit() else 99)
-        elif x_axis in ("visit_year", "visit_month"):
+        elif x_axis == "visit_year":
             data.sort(key=lambda x: x["label"])
+        elif x_axis == "visit_month":
+            # 文字列順では「10月」が「1月」より前に来る
+            data.sort(key=lambda x: 99 if x["label"] == "未設定" else int(x["label"][:-1]))
         else:
             data.sort(key=lambda x: -x["value"])
 
