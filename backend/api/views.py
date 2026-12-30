@@ -24,7 +24,16 @@ from .schemas import AdminVerify, MasterCreate, PhotoReorder, RestaurantCreate, 
 logger = logging.getLogger(__name__)
 
 THUMBNAIL_SIZE = (300, 300)
+PER_PAGE = 50
 GEMINI_MODEL = "gemini-3.5-flash"
+
+
+ORDER_COLUMNS = {
+    "created_at_desc": Restaurant.created_at.desc(),
+    "name_asc": Restaurant.name.asc(),
+    "rating_desc": Restaurant.rating_overall.desc().nullslast(),
+    "visit_date_desc": Restaurant.visit_date.desc().nullslast(),
+}
 
 
 def _get_db():
@@ -84,7 +93,16 @@ def _apply_filters(query, params):
     genre_id = params.get("genre_id")
     if genre_id and str(genre_id).isdigit():
         query = query.filter(Restaurant.genre_id == int(genre_id))
+    scene = params.get("scene")
+    if scene:
+        query = query.filter(Restaurant.scene == scene)
     return query
+
+
+def _apply_order(query, order: str):
+    column = ORDER_COLUMNS.get(order, ORDER_COLUMNS["created_at_desc"])
+    # 同じ値どうしの順が毎回変わると、ページの間で重複や抜けが出るため、最後は id で決める
+    return query.order_by(column, Restaurant.id.desc())
 
 
 def _maybe_float(v) -> float | None:
@@ -93,9 +111,6 @@ def _maybe_float(v) -> float | None:
 
 def _serialize_restaurant(r: Restaurant, include_thumb: bool = True) -> dict:
     active_photos = [p for p in r.photos if p.deleted_at is None]
-    scene = params.get("scene")
-    if scene:
-        query = query.filter(Restaurant.scene == scene)
     # URL は、API の場所を知っているフロントエンドが組み立てる
     thumbnail_photo_id = active_photos[0].id if include_thumb and active_photos else None
     return {
@@ -135,30 +150,23 @@ def restaurant_list(request):
     try:
         if request.method == "GET":
             query = db.query(Restaurant).filter(Restaurant.deleted_at.is_(None))
+            try:
+                page = int(request.GET.get("page", 1))
+            except ValueError:
+                return _error(msg.ERR_INVALID_REQUEST)
+
             query = _apply_filters(query, request.GET)
-
-            order = request.GET.get("order", "created_at_desc")
-            if order == "name_asc":
-                query = query.order_by(Restaurant.name.asc())
-            elif order == "rating_desc":
-                query = query.order_by(Restaurant.rating_overall.desc().nullslast())
-            elif order == "visit_date_desc":
-                query = query.order_by(Restaurant.visit_date.desc().nullslast())
-            else:
-                query = query.order_by(Restaurant.created_at.desc())
-
             total = query.count()
-            per_page = 50
-            page = max(1, int(request.GET.get("page", 1)))
-            max_page = max(1, (total + per_page - 1) // per_page) if total else 1
-            page = min(page, max_page)
-            restaurants = query.offset((page - 1) * per_page).limit(per_page).all()
+            max_page = max(1, (total + PER_PAGE - 1) // PER_PAGE)
+            page = min(max(1, page), max_page)
+            query = _apply_order(query, request.GET.get("order", ""))
+            restaurants = query.offset((page - 1) * PER_PAGE).limit(PER_PAGE).all()
 
             return JsonResponse(
                 {
                     "total": total,
                     "page": page,
-                    "per_page": per_page,
+                    "per_page": PER_PAGE,
                     "items": [_serialize_restaurant(r) for r in restaurants],
                 }
             )
@@ -238,7 +246,7 @@ def restaurant_export(request):
     try:
         query = db.query(Restaurant).filter(Restaurant.deleted_at.is_(None))
         query = _apply_filters(query, request.GET)
-        restaurants = query.order_by(Restaurant.created_at.desc()).all()
+        restaurants = _apply_order(query, "created_at_desc").all()
         fmt = request.GET.get("format", "csv")
 
         if fmt == "json":
@@ -674,6 +682,11 @@ def _extract_store_info(search_text: str, name: str, api_key: str) -> dict:
 
 
 @csrf_exempt
+def _is_rate_limited(e: Exception) -> bool:
+    # 「rate」だけで探すと、generateContent など無関係な語を含むエラーまで制限と誤判定する
+    return re.search(r"\b429\b|quota|rate.?limit", str(e), re.IGNORECASE) is not None
+
+
 @require_http_methods(["POST"])
 def restaurant_autofill(request):
     """Brave Search + Gemini で住所・電話番号・営業時間・定休日を自動補完する。"""
@@ -681,11 +694,6 @@ def restaurant_autofill(request):
         body = json.loads(request.body)
     except json.JSONDecodeError:
         return _error(msg.ERR_INVALID_REQUEST)
-
-def _is_rate_limited(e: Exception) -> bool:
-    # 「rate」だけで探すと、generateContent など無関係な語を含むエラーまで制限と誤判定する
-    return re.search(r"\b429\b|quota|rate.?limit", str(e), re.IGNORECASE) is not None
-
 
     name = (body.get("name") or "").strip()
     nearest_station = (body.get("nearest_station") or "").strip()

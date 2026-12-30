@@ -3,6 +3,7 @@
 import csv
 import io
 import json
+from datetime import datetime
 
 import pytest
 from django.core.files.uploadedfile import SimpleUploadedFile
@@ -14,7 +15,7 @@ from sqlalchemy.pool import StaticPool
 
 from api import messages as msg
 from api import views
-from database.models import Base, Master
+from database.models import Base, Master, Restaurant
 
 
 @pytest.fixture
@@ -119,11 +120,11 @@ def test_filters_apply_to_list_and_export(client, create, genre, params, expecte
     create("喫茶店", visit_date="2026/05/01", scene="昼")
     params = {k: genre if v == "GENRE" else v for k, v in params.items()}
     assert sorted(list_names(client, **params)) == sorted(expected)
-
         ({"scene": "昼"}, ["喫茶店"]),
         ({"scene": "持ち帰り"}, []),
         ({"scene": ""}, ["喫茶店", "寿司屋"]),
         ({"scene": "昼", "genre_id": "GENRE"}, []),
+
     exported = client.get("/api/restaurants/export/", {**params, "format": "json"}).json()
     assert sorted(r["name"] for r in exported) == sorted(expected)
 
@@ -151,9 +152,19 @@ def test_pages(client, create):
     assert list_names(client, order="name_asc", page=2) == ["店50"]
     assert client.get("/api/restaurants/", {"page": 99}).json()["page"] == 2
     assert client.get("/api/restaurants/", {"page": 0}).json()["page"] == 1
+@pytest.mark.parametrize("order", ["created_at_desc", "name_asc", "rating_desc", "visit_date_desc"])
+def test_order_of_equal_values_is_fixed(client, create, session_factory, order):
+    """並べ替えの最後のキーが一意でないと、PostgreSQL ではページの間で重複や抜けが出る。"""
+    ids = [create("同じ名前", rating_overall=3.0, visit_date="2026/01/01") for _ in range(3)]
+    with session_factory() as db:
+        db.query(Restaurant).update({"created_at": datetime(2026, 1, 1)})
+        db.commit()
+    body = client.get("/api/restaurants/", {"order": order}).json()
+    assert [r["id"] for r in body["items"]] == ids[::-1]
 
 
-@pytest.mark.xfail(raises=AssertionError, reason="RR-B8: 数字でない page が 500 エラーになる")
+
+
 def test_non_numeric_page_is_bad_request(client):
     assert client.get("/api/restaurants/", {"page": "abc"}).status_code == 400
 
