@@ -9,7 +9,7 @@ import pytest
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import Client
 from PIL import Image
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, event
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
@@ -300,6 +300,21 @@ def test_rotate_turns_photo_and_thumbnail(client, upload):
     for rotation, size in [(90, (20, 40)), (180, (40, 20)), (270, (20, 40)), (0, (40, 20))]:
         assert client.put(f"/api/photos/{pk}/rotate/").json()["rotation"] == rotation
         assert image_size(client, pk) == image_size(client, f"{pk}/thumb") == size
+
+
+def test_list_and_export_do_not_read_images(client, upload, session_factory):
+    upload()
+    statements = []
+
+    @event.listens_for(session_factory.kw["bind"], "before_cursor_execute")
+    def record(conn, cursor, statement, *args):
+        statements.append(statement)
+
+    [item] = client.get("/api/restaurants/").json()["items"]
+    client.get("/api/restaurants/export/", {"format": "json"})
+    assert item["photo_count"] == 1
+    assert any("FROM photos" in s for s in statements)
+    assert not any("image_data" in s or "thumbnail_data" in s for s in statements)
 
 
 def test_broken_photo_is_rejected(upload):

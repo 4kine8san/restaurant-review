@@ -13,7 +13,7 @@ from sqlalchemy import (
     Text,
     false,
 )
-from sqlalchemy.orm import relationship
+from sqlalchemy.orm import deferred, relationship
 
 from .connection import Base
 
@@ -77,8 +77,9 @@ class Photo(Base):
 
     id = Column(Integer, primary_key=True, autoincrement=True)
     restaurant_id = Column(Integer, ForeignKey("restaurants.id"), nullable=False)
-    image_data = Column(LargeBinary, nullable=False)
-    thumbnail_data = Column(LargeBinary, nullable=False)
+    # 一覧などでは画像を使わないため、参照したときだけ読み込む
+    image_data = deferred(Column(LargeBinary, nullable=False))
+    thumbnail_data = deferred(Column(LargeBinary, nullable=False))
     sort_order = Column(Integer, default=0)
     rotation = Column(Integer, default=0)
     created_at = Column(DateTime, default=datetime.utcnow)
