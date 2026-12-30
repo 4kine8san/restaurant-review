@@ -78,6 +78,14 @@ def test_update_changes_only_sent_fields(client, send, create):
     assert (body["name"], body["rating_overall"], body["notes"]) == ("寿司屋", 4.2, "更新")
 
 
+def test_name_cannot_be_cleared(client, send, create):
+    pk = create("寿司屋")
+    response = send("put", f"restaurants/{pk}/", {"name": None})
+    assert response.status_code == 400
+    assert list(response.json()["details"]) == ["name"]
+    assert list_names(client) == ["寿司屋"]
+
+
 def test_overall_from_tabelog_is_kept_unless_sent(client, send, create):
     pk = create(rating_overall=3.6, is_overall_from_tabelog=True)
     send("put", f"restaurants/{pk}/", {"rating_food": 5.0})
@@ -100,7 +108,12 @@ def test_invalid_field_is_explained(send):
 
 @pytest.mark.parametrize(
     ("method", "path"),
-    [("post", "restaurants/"), ("put", "photos/reorder/"), ("post", "masters/")],
+    [
+        ("post", "restaurants/"),
+        ("put", "photos/reorder/"),
+        ("post", "masters/"),
+        ("post", "restaurants/autofill/"),
+    ],
 )
 def test_broken_json_is_bad_request(send, method, path):
     response = send(method, path, "{")
@@ -387,6 +400,23 @@ def test_autofill_returns_store_info(autofill):
 )
 def test_autofill_error_message(autofill, error, message):
     assert autofill(RuntimeError(error)).json()["error"] == message
+
+
+@pytest.mark.parametrize(
+    ("body", "message"),
+    [
+        ([], msg.ERR_INVALID_INPUT),
+        ({"name": 1}, msg.ERR_INVALID_INPUT),
+        ({"name": "あ" * 201}, msg.ERR_INVALID_INPUT),
+        ({"name": "寿司屋", "nearest_station": ["新宿"]}, msg.ERR_INVALID_INPUT),
+        ({}, msg.ERR_RESTAURANT_NAME_REQUIRED),
+        ({"name": None}, msg.ERR_RESTAURANT_NAME_REQUIRED),
+        ({"name": "  "}, msg.ERR_RESTAURANT_NAME_REQUIRED),
+    ],
+)
+def test_autofill_rejects_invalid_input(send, body, message):
+    response = send("post", "restaurants/autofill/", body)
+    assert (response.status_code, response.json()["error"]) == (400, message)
 
 
 @pytest.mark.parametrize(

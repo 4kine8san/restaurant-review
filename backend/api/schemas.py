@@ -39,6 +39,19 @@ class RestaurantCreate(BaseModel):
 class RestaurantUpdate(RestaurantCreate):
     name: str | None = Field(None, min_length=1, max_length=200)
 
+    # 検証は値が送られたときだけ動くため、省略はできる
+    @field_validator("name")
+    @classmethod
+    def name_must_not_be_null(cls, v: str | None) -> str:
+        if v is None:
+            raise ValueError("name に null は指定できません")
+        return v
+
+
+class AutofillRequest(BaseModel):
+    name: str | None = Field(None, max_length=200)
+    nearest_station: str | None = Field(None, max_length=100)
+
 
 class MasterCreate(BaseModel):
     category: str = Field(..., max_length=50)

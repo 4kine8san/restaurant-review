@@ -20,7 +20,14 @@ from database.connection import SessionLocal
 from database.models import Master, Photo, Restaurant
 
 from . import messages as msg
-from .schemas import AdminVerify, MasterCreate, PhotoReorder, RestaurantCreate, RestaurantUpdate
+from .schemas import (
+    AdminVerify,
+    AutofillRequest,
+    MasterCreate,
+    PhotoReorder,
+    RestaurantCreate,
+    RestaurantUpdate,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -700,12 +707,12 @@ def _is_rate_limited(e: Exception) -> bool:
 def restaurant_autofill(request):
     """Brave Search + Gemini で住所・電話番号・営業時間・定休日を自動補完する。"""
     try:
-        body = json.loads(request.body)
-    except json.JSONDecodeError:
-        return _error(msg.ERR_INVALID_REQUEST)
+        data = AutofillRequest.model_validate_json(request.body)
+    except ValidationError as e:
+        return _validation_error(request, e, msg.ERR_INVALID_INPUT)
 
-    name = (body.get("name") or "").strip()
-    nearest_station = (body.get("nearest_station") or "").strip()
+    name = (data.name or "").strip()
+    nearest_station = (data.nearest_station or "").strip()
     if not name:
         return _error(msg.ERR_RESTAURANT_NAME_REQUIRED)
 
