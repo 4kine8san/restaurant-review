@@ -3,6 +3,7 @@
 import csv
 import io
 import json
+from datetime import datetime
 
 import pytest
 from django.core.files.uploadedfile import SimpleUploadedFile
@@ -14,7 +15,7 @@ from sqlalchemy.pool import StaticPool
 
 from api import messages as msg
 from api import views
-from database.models import Base, Master
+from database.models import Base, Master, Restaurant
 
 
 @pytest.fixture
@@ -77,6 +78,13 @@ def test_update_changes_only_sent_fields(client, send, create):
     assert (body["name"], body["rating_overall"], body["notes"]) == ("寿司屋", 4.2, "更新")
 
 
+def test_overall_from_tabelog_is_kept_unless_sent(client, send, create):
+    pk = create(rating_overall=3.6, is_overall_from_tabelog=True)
+    send("put", f"restaurants/{pk}/", {"rating_food": 5.0})
+    assert client.get(f"/api/restaurants/{pk}/").json()["is_overall_from_tabelog"] is True
+    assert client.get(f"/api/restaurants/{create()}/").json()["is_overall_from_tabelog"] is False
+
+
 def test_deleted_restaurant_is_hidden(client, create):
     pk = create()
     assert client.delete(f"/api/restaurants/{pk}/").status_code == 200
@@ -112,11 +120,15 @@ def test_broken_json_is_bad_request(send, method, path):
         ({"genre_id": "GENRE"}, ["寿司屋"]),
         ({"genre_id": "abc"}, ["喫茶店", "寿司屋"]),
         ({"keyword": "店", "genre_id": "GENRE"}, []),
+        ({"scene": "昼"}, ["喫茶店"]),
+        ({"scene": "持ち帰り"}, []),
+        ({"scene": ""}, ["喫茶店", "寿司屋"]),
+        ({"scene": "昼", "genre_id": "GENRE"}, []),
     ],
 )
 def test_filters_apply_to_list_and_export(client, create, genre, params, expected):
     create("寿司屋", nearest_station="新宿", genre_id=genre)
-    create("喫茶店", visit_date="2026/05/01")
+    create("喫茶店", visit_date="2026/05/01", scene="昼")
     params = {k: genre if v == "GENRE" else v for k, v in params.items()}
     assert sorted(list_names(client, **params)) == sorted(expected)
 
@@ -140,6 +152,17 @@ def test_order_puts_missing_values_last(client, create, order, expected):
     assert list_names(client, order=order) == expected
 
 
+@pytest.mark.parametrize("order", ["created_at_desc", "name_asc", "rating_desc", "visit_date_desc"])
+def test_order_of_equal_values_is_fixed(client, create, session_factory, order):
+    """並べ替えの最後のキーが一意でないと、PostgreSQL ではページの間で重複や抜けが出る。"""
+    ids = [create("同じ名前", rating_overall=3.0, visit_date="2026/01/01") for _ in range(3)]
+    with session_factory() as db:
+        db.query(Restaurant).update({"created_at": datetime(2026, 1, 1)})
+        db.commit()
+    body = client.get("/api/restaurants/", {"order": order}).json()
+    assert [r["id"] for r in body["items"]] == ids[::-1]
+
+
 def test_pages(client, create):
     for i in range(51):
         create(f"店{i:02}")
@@ -149,7 +172,6 @@ def test_pages(client, create):
     assert client.get("/api/restaurants/", {"page": 0}).json()["page"] == 1
 
 
-@pytest.mark.xfail(raises=AssertionError, reason="RR-B8: 数字でない page が 500 エラーになる")
 def test_non_numeric_page_is_bad_request(client):
     assert client.get("/api/restaurants/", {"page": "abc"}).status_code == 400
 
@@ -254,7 +276,7 @@ def test_photos_are_reordered_and_deleted(client, send, upload):
     client.delete(f"/api/photos/{second}/")
     body = client.get(detail).json()
     assert [p["id"] for p in body["photos"]] == [first]
-    assert body["thumbnail_url"] == f"/api/photos/{first}/thumb/"
+    assert body["thumbnail_photo_id"] == first
 
 
 def test_rotate_turns_photo_and_thumbnail(client, upload):
@@ -328,13 +350,8 @@ def test_autofill_returns_store_info(autofill):
         ("429 Too Many Requests", msg.ERR_AUTOFILL_RATE_LIMIT),
         ("429 quota exceeded: requests per day", msg.ERR_AUTOFILL_DAILY_QUOTA),
         ("接続できません", msg.ERR_AUTOFILL_FAILED),
-        pytest.param(
-            "404 model does not support generateContent",
-            msg.ERR_AUTOFILL_FAILED,
-            marks=pytest.mark.xfail(
-                raises=AssertionError, reason="RR-B5: generateContent の rate を制限と誤判定する"
-            ),
-        ),
+        ("Rate limit exceeded", msg.ERR_AUTOFILL_RATE_LIMIT),
+        ("404 model does not support generateContent", msg.ERR_AUTOFILL_FAILED),
     ],
 )
 def test_autofill_error_message(autofill, error, message):

@@ -78,9 +78,9 @@ export default function DetailPage({ isAdmin }: Props) {
       <main className="max-w-4xl mx-auto px-4 py-6 space-y-6">
         <div className="bg-white/90 backdrop-blur-sm rounded-xl shadow p-6">
           <div className="flex flex-wrap gap-6">
-            {r.thumbnail_url && (
+            {r.thumbnail_photo_id !== null && (
               <img
-                src={r.thumbnail_url}
+                src={thumbUrl(r.thumbnail_photo_id)}
                 alt={r.name}
                 className="w-48 h-48 object-cover rounded-lg"
               />

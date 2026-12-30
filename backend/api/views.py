@@ -24,7 +24,16 @@ from .schemas import AdminVerify, MasterCreate, PhotoReorder, RestaurantCreate, 
 logger = logging.getLogger(__name__)
 
 THUMBNAIL_SIZE = (300, 300)
+PER_PAGE = 50
 GEMINI_MODEL = "gemini-3.5-flash"
+
+
+ORDER_COLUMNS = {
+    "created_at_desc": Restaurant.created_at.desc(),
+    "name_asc": Restaurant.name.asc(),
+    "rating_desc": Restaurant.rating_overall.desc().nullslast(),
+    "visit_date_desc": Restaurant.visit_date.desc().nullslast(),
+}
 
 
 def _get_db():
@@ -84,7 +93,16 @@ def _apply_filters(query, params):
     genre_id = params.get("genre_id")
     if genre_id and str(genre_id).isdigit():
         query = query.filter(Restaurant.genre_id == int(genre_id))
+    scene = params.get("scene")
+    if scene:
+        query = query.filter(Restaurant.scene == scene)
     return query
+
+
+def _apply_order(query, order: str):
+    column = ORDER_COLUMNS.get(order, ORDER_COLUMNS["created_at_desc"])
+    # 同じ値どうしの順が毎回変わると、ページの間で重複や抜けが出るため、最後は id で決める
+    return query.order_by(column, Restaurant.id.desc())
 
 
 def _maybe_float(v) -> float | None:
@@ -93,9 +111,8 @@ def _maybe_float(v) -> float | None:
 
 def _serialize_restaurant(r: Restaurant, include_thumb: bool = True) -> dict:
     active_photos = [p for p in r.photos if p.deleted_at is None]
-    thumb_url = None
-    if include_thumb and active_photos:
-        thumb_url = f"/api/photos/{active_photos[0].id}/thumb/"
+    # URL は、API の場所を知っているフロントエンドが組み立てる
+    thumbnail_photo_id = active_photos[0].id if include_thumb and active_photos else None
     return {
         "id": r.id,
         "name": r.name,
@@ -105,6 +122,7 @@ def _serialize_restaurant(r: Restaurant, include_thumb: bool = True) -> dict:
         "scene": r.scene,
         "stars": r.stars,
         "rating_overall": _maybe_float(r.rating_overall),
+        "is_overall_from_tabelog": r.is_overall_from_tabelog,
         "rating_food": _maybe_float(r.rating_food),
         "rating_service": _maybe_float(r.rating_service),
         "rating_atmosphere": _maybe_float(r.rating_atmosphere),
@@ -119,7 +137,7 @@ def _serialize_restaurant(r: Restaurant, include_thumb: bool = True) -> dict:
         "phone": r.phone,
         "business_hours": r.business_hours,
         "regular_holiday": r.regular_holiday,
-        "thumbnail_url": thumb_url,
+        "thumbnail_photo_id": thumbnail_photo_id,
         "photo_count": len(active_photos),
         "created_at": r.created_at.isoformat() if r.created_at else None,
         "updated_at": r.updated_at.isoformat() if r.updated_at else None,
@@ -132,31 +150,24 @@ def restaurant_list(request):
     db = _get_db()
     try:
         if request.method == "GET":
+            try:
+                page = int(request.GET.get("page", 1))
+            except ValueError:
+                return _error(msg.ERR_INVALID_REQUEST)
+
             query = db.query(Restaurant).filter(Restaurant.deleted_at.is_(None))
             query = _apply_filters(query, request.GET)
-
-            order = request.GET.get("order", "created_at_desc")
-            if order == "name_asc":
-                query = query.order_by(Restaurant.name.asc())
-            elif order == "rating_desc":
-                query = query.order_by(Restaurant.rating_overall.desc().nullslast())
-            elif order == "visit_date_desc":
-                query = query.order_by(Restaurant.visit_date.desc().nullslast())
-            else:
-                query = query.order_by(Restaurant.created_at.desc())
-
             total = query.count()
-            per_page = 50
-            page = max(1, int(request.GET.get("page", 1)))
-            max_page = max(1, (total + per_page - 1) // per_page) if total else 1
-            page = min(page, max_page)
-            restaurants = query.offset((page - 1) * per_page).limit(per_page).all()
+            max_page = max(1, (total + PER_PAGE - 1) // PER_PAGE)
+            page = min(max(1, page), max_page)
+            query = _apply_order(query, request.GET.get("order", ""))
+            restaurants = query.offset((page - 1) * PER_PAGE).limit(PER_PAGE).all()
 
             return JsonResponse(
                 {
                     "total": total,
                     "page": page,
-                    "per_page": per_page,
+                    "per_page": PER_PAGE,
                     "items": [_serialize_restaurant(r) for r in restaurants],
                 }
             )
@@ -236,7 +247,7 @@ def restaurant_export(request):
     try:
         query = db.query(Restaurant).filter(Restaurant.deleted_at.is_(None))
         query = _apply_filters(query, request.GET)
-        restaurants = query.order_by(Restaurant.created_at.desc()).all()
+        restaurants = _apply_order(query, "created_at_desc").all()
         fmt = request.GET.get("format", "csv")
 
         if fmt == "json":
@@ -671,6 +682,11 @@ def _extract_store_info(search_text: str, name: str, api_key: str) -> dict:
     }
 
 
+def _is_rate_limited(e: Exception) -> bool:
+    # 「rate」だけで探すと、generateContent など無関係な語を含むエラーまで制限と誤判定する
+    return re.search(r"\b429\b|quota|rate.?limit", str(e), re.IGNORECASE) is not None
+
+
 @csrf_exempt
 @require_http_methods(["POST"])
 def restaurant_autofill(request):
@@ -701,9 +717,8 @@ def restaurant_autofill(request):
         return JsonResponse(info)
     except Exception as e:
         logger.exception("autofill name=%s", name)
-        err = str(e)
-        if "429" in err or "quota" in err.lower() or "rate" in err.lower():
-            if "day" in err.lower():
+        if _is_rate_limited(e):
+            if "day" in str(e).lower():
                 return _error(msg.ERR_AUTOFILL_DAILY_QUOTA, 503)
             return _error(msg.ERR_AUTOFILL_RATE_LIMIT, 503)
         return _error(msg.ERR_AUTOFILL_FAILED, 500)

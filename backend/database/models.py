@@ -1,6 +1,7 @@
 from datetime import datetime
 
 from sqlalchemy import (
+    Boolean,
     Column,
     DateTime,
     ForeignKey,
@@ -10,6 +11,7 @@ from sqlalchemy import (
     Numeric,
     String,
     Text,
+    false,
 )
 from sqlalchemy.orm import relationship
 
@@ -38,6 +40,8 @@ class Restaurant(Base):
     scene = Column(String(50), nullable=True)
     stars = Column(Integer, nullable=True)
     rating_overall = Column(Numeric(2, 1), nullable=True)
+    # True なら rating_overall は食べログの値、False なら項目別の評価の平均
+    is_overall_from_tabelog = Column(Boolean, nullable=False, default=False, server_default=false())
     rating_food = Column(Numeric(2, 1), nullable=True)
     rating_service = Column(Numeric(2, 1), nullable=True)
     rating_atmosphere = Column(Numeric(2, 1), nullable=True)

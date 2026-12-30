@@ -48,3 +48,19 @@ def test_genres_added_by_hand_are_not_duplicated(engine):
     assert len(rows) == len(genres) == 21
     assert genres["カレー"] == 50
     assert genres["そば・うどん"] == 11
+
+
+def test_existing_tabelog_ratings_are_marked(engine):
+    upgrade("0005")
+    with engine.begin() as connection:
+        connection.execute(
+            text("""
+                INSERT INTO restaurants (id, name, tabelog_id, rating_overall)
+                VALUES (1, '食べログ', '13000001', 3.6), (2, '評価なし', '13000002', NULL),
+                       (3, '手入力', NULL, 4.0)
+            """)
+        )
+    upgrade("head")
+    with engine.connect() as connection:
+        rows = connection.execute(text("SELECT id FROM restaurants WHERE is_overall_from_tabelog"))
+        assert rows.scalars().all() == [1]

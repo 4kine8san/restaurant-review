@@ -1,4 +1,5 @@
 import { useNavigate } from "react-router-dom";
+import { thumbUrl } from "../api/photos";
 import type { Restaurant } from "../types";
 import type { DisplayMode } from "../constants";
 import StarDisplay from "./StarDisplay";
@@ -57,8 +58,12 @@ export default function RestaurantCard({ restaurant: r, displayMode, isAdmin, on
       className="bg-white/90 backdrop-blur-sm rounded-xl shadow-md overflow-hidden cursor-pointer hover:shadow-lg transition-shadow"
       onClick={() => navigate(`/restaurants/${r.id}`)}
     >
-      {r.thumbnail_url ? (
-        <img src={r.thumbnail_url} alt={r.name} className={`w-full ${thumbSize} object-cover`} />
+      {r.thumbnail_photo_id !== null ? (
+        <img
+          src={thumbUrl(r.thumbnail_photo_id)}
+          alt={r.name}
+          className={`w-full ${thumbSize} object-cover`}
+        />
       ) : (
         <div
           className={`w-full ${thumbSize} bg-gray-200 flex items-center justify-center text-gray-400 text-3xl`}

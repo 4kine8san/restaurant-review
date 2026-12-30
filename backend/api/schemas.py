@@ -12,6 +12,7 @@ class RestaurantCreate(BaseModel):
     scene: str | None = Field(None, max_length=50)
     stars: int | None = Field(None, ge=1, le=5)
     rating_overall: Decimal | None = Field(None, ge=Decimal("1.0"), le=Decimal("5.0"))
+    is_overall_from_tabelog: bool = False
     rating_food: Decimal | None = Field(None, ge=Decimal("1.0"), le=Decimal("5.0"))
     rating_service: Decimal | None = Field(None, ge=Decimal("1.0"), le=Decimal("5.0"))
     rating_atmosphere: Decimal | None = Field(None, ge=Decimal("1.0"), le=Decimal("5.0"))

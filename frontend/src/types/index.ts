@@ -20,6 +20,8 @@ export interface Restaurant {
   scene: string | null;
   stars: number | null;
   rating_overall: number | null;
+  /** true なら rating_overall は食べログの値、false なら項目別の評価の平均 */
+  is_overall_from_tabelog: boolean;
   rating_food: number | null;
   rating_service: number | null;
   rating_atmosphere: number | null;
@@ -33,7 +35,7 @@ export interface Restaurant {
   business_hours: string | null;
   regular_holiday: string | null;
   tabelog_id: string | null;
-  thumbnail_url: string | null;
+  thumbnail_photo_id: number | null;
   photo_count: number;
   created_at: string | null;
   updated_at: string | null;

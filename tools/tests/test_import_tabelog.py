@@ -87,17 +87,17 @@ def test_unknown_genre_becomes_other():
         ({}, None),
         ({"料理・味": "4.0", "サービス": "3.0", "CP": "-"}, 3.5),
         ({"評価": "3.0", "料理・味": "5.0"}, 3.0),
-        pytest.param(
-            {"料理・味": "3.0", "サービス": "3.5"},
-            3.3,
-            marks=pytest.mark.xfail(
-                strict=True, raises=AssertionError, reason="RR-B6: 画面では 3.3 になる平均が 3.2"
-            ),
-        ),
+        ({"料理・味": "3.0", "サービス": "3.5"}, 3.3),  # 画面と同じく 3.25 は切り上げる
     ],
 )
 def test_overall_rating(ratings, expected):
     assert parse(**ratings)["rating_overall"] == expected
+
+
+@pytest.mark.parametrize(("overall", "expected"), [("3.6", True), ("-", False), ("", False)])
+def test_overall_is_marked_only_when_tabelog_has_it(overall, expected):
+    review = parse(**{"評価": overall, "料理・味": "4.0"})
+    assert review["is_overall_from_tabelog"] is expected
 
 
 @pytest.mark.parametrize(

@@ -70,6 +70,17 @@ def log(msg: str) -> None:
 # ──────────────────────────── レビューのパース ────────────────────────────
 
 
+def average_rating(ratings: list[float | None]) -> float | None:
+    """入力済みの評価の平均を、画面と同じく小数点第2位で四捨五入する。
+
+    Python の round は 3.25 を 3.2 にする(偶数への丸め)ため使わない。
+    """
+    values = [r for r in ratings if r is not None]
+    if not values:
+        return None
+    return math.floor(sum(values) / len(values) * 10 + 0.5) / 10
+
+
 def parse_review(feature: dict) -> dict:
     props = feature["properties"]
     if "location" not in props:
@@ -98,8 +109,7 @@ def parse_review(feature: dict) -> dict:
     rating_atmosphere = get_rating("雰囲気")
 
     # 総合評価（入力済みのサブ評価の平均、小数点第2位以下四捨五入）
-    subs = [v for v in [rating_food, rating_service, rating_atmosphere] if v is not None]
-    rating_overall = round(sum(subs) / len(subs) * 10) / 10 if subs else None
+    rating_overall = average_rating([rating_food, rating_service, rating_atmosphere])
 
     # 備考（Googleのみにある情報を保存）
     extras = []
@@ -275,15 +285,21 @@ def main() -> None:
 
     # API疎通確認 + 既存レストラン名の取得（重複スキップ用）
     existing_names: set[str] = set()
-    if not dry_run:
-        try:
-            existing_names = fetch_existing_names()
-            if existing_names:
-                log(f"既存レストラン {len(existing_names)} 件を検出。同名はスキップします。\n")
-        except requests.ConnectionError:
+    try:
+        existing_names = fetch_existing_names()
+        if existing_names:
+            log(f"既存レストラン {len(existing_names)} 件を検出。同名はスキップします。\n")
+    except requests.RequestException as e:
+        if dry_run:
+            log(
+                "警告: 既存レストランを取得できないため、スキップされる店も登録対象として表示します。\n"
+            )
+        elif isinstance(e, requests.ConnectionError):
             log(f"エラー: APIサーバーに接続できません ({API_BASE})")
             log("バックエンドサーバーを起動してから再実行してください。")
             sys.exit(1)
+        else:
+            raise
 
     success = 0
     skipped = 0
@@ -295,7 +311,7 @@ def main() -> None:
         try:
             review = parse_review(feature)
 
-            if not dry_run and review["name"] in existing_names:
+            if review["name"] in existing_names:
                 log(f"[{i:3d}/{len(features)}] SKIP {name} (既存)")
                 skipped += 1
                 continue

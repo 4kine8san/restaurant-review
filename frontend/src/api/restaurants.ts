@@ -10,6 +10,7 @@ import type {
 export interface ListParams {
   keyword?: string;
   genre_id?: number | null;
+  scene?: string;
   order?: string;
   page?: number;
 }
@@ -56,6 +57,7 @@ export function exportUrl(params: ListParams, format: "csv" | "json"): string {
   const q = new URLSearchParams();
   if (params.keyword) q.set("keyword", params.keyword);
   if (params.genre_id != null) q.set("genre_id", String(params.genre_id));
+  if (params.scene) q.set("scene", params.scene);
   q.set("format", format);
   return `${API_BASE_URL}/restaurants/export/?${q.toString()}`;
 }
