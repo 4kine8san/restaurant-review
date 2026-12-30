@@ -275,12 +275,16 @@ def main() -> None:
 
     # API疎通確認 + 既存レストラン名の取得（重複スキップ用）
     existing_names: set[str] = set()
-    if not dry_run:
-        try:
-            existing_names = fetch_existing_names()
-            if existing_names:
-                log(f"既存レストラン {len(existing_names)} 件を検出。同名はスキップします。\n")
-        except requests.ConnectionError:
+    try:
+        existing_names = fetch_existing_names()
+        if existing_names:
+            log(f"既存レストラン {len(existing_names)} 件を検出。同名はスキップします。\n")
+    except requests.RequestException as e:
+        if dry_run:
+            log(
+                "警告: 既存レストランを取得できないため、スキップされる店も登録対象として表示します。\n"
+            )
+        elif isinstance(e, requests.ConnectionError):
             log(f"エラー: APIサーバーに接続できません ({API_BASE})")
             log("バックエンドサーバーを起動してから再実行してください。")
             sys.exit(1)
@@ -295,7 +299,7 @@ def main() -> None:
         try:
             review = parse_review(feature)
 
-            if not dry_run and review["name"] in existing_names:
+            if review["name"] in existing_names:
                 log(f"[{i:3d}/{len(features)}] SKIP {name} (既存)")
                 skipped += 1
                 continue

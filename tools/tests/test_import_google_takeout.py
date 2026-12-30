@@ -1,8 +1,10 @@
 """import_google_takeout.py の読み取りと既存店の取得を確認する。API サーバーは使わない。"""
 
+import json
 from datetime import UTC, datetime, timedelta
 
 import pytest
+import requests
 
 import import_google_takeout as takeout
 
@@ -146,6 +148,39 @@ def test_find_matching_photos():
     matched = takeout.find_matching_photos(35.0, 139.0, reviewed_at, photos)
     assert matched == ["1日前", "2日前", "100m"]  # 近い順、同じ距離なら新しい順
 
+
+
+# ── 予行(--dry-run) ─────────────────────────────────────
+@pytest.fixture
+def dry_run(monkeypatch, tmp_path, capsys):
+    """「寿司屋」の予行をして、表示した内容を返す。書き込みは、試みるだけで失敗させる。"""
+    reviews = tmp_path / "reviews.json"
+    reviews.write_text(json.dumps({"features": [make_feature()]}), encoding="utf-8")
+    monkeypatch.setattr(takeout, "REVIEWS_JSON", reviews)
+    monkeypatch.setattr(takeout.sys, "argv", ["import", "--dry-run", "--skip-photos"])
+    monkeypatch.setattr(takeout.requests, "post", lambda *_, **__: pytest.fail("書き込んだ"))
+
+    def _dry_run(fetch):
+        monkeypatch.setattr(takeout, "fetch_existing_names", fetch)
+        takeout.main()
+        return capsys.readouterr().out
+
+    return _dry_run
+
+
+def test_dry_run_shows_existing_restaurants_as_skipped(dry_run):
+    output = dry_run(lambda: {"寿司屋"})
+    assert "SKIP 寿司屋" in output
+    assert "成功 0件 / スキップ 1件" in output
+
+
+def test_dry_run_works_without_the_api_server(dry_run):
+    def refuse():
+        raise requests.ConnectionError
+
+    output = dry_run(refuse)
+    assert "警告: 既存レストランを取得できない" in output
+    assert "成功 1件 / スキップ 0件" in output
     many = [photo(str(i)) for i in range(11)]
     limit = takeout.MAX_PHOTOS_PER_REVIEW
     assert len(takeout.find_matching_photos(35.0, 139.0, reviewed_at, many)) == limit
