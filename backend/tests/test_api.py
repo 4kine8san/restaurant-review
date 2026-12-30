@@ -78,6 +78,13 @@ def test_update_changes_only_sent_fields(client, send, create):
     assert (body["name"], body["rating_overall"], body["notes"]) == ("寿司屋", 4.2, "更新")
 
 
+def test_overall_from_tabelog_is_kept_unless_sent(client, send, create):
+    pk = create(rating_overall=3.6, is_overall_from_tabelog=True)
+    send("put", f"restaurants/{pk}/", {"rating_food": 5.0})
+    assert client.get(f"/api/restaurants/{pk}/").json()["is_overall_from_tabelog"] is True
+    assert client.get(f"/api/restaurants/{create()}/").json()["is_overall_from_tabelog"] is False
+
+
 def test_deleted_restaurant_is_hidden(client, create):
     pk = create()
     assert client.delete(f"/api/restaurants/{pk}/").status_code == 200
@@ -113,6 +120,10 @@ def test_broken_json_is_bad_request(send, method, path):
         ({"genre_id": "GENRE"}, ["寿司屋"]),
         ({"genre_id": "abc"}, ["喫茶店", "寿司屋"]),
         ({"keyword": "店", "genre_id": "GENRE"}, []),
+        ({"scene": "昼"}, ["喫茶店"]),
+        ({"scene": "持ち帰り"}, []),
+        ({"scene": ""}, ["喫茶店", "寿司屋"]),
+        ({"scene": "昼", "genre_id": "GENRE"}, []),
     ],
 )
 def test_filters_apply_to_list_and_export(client, create, genre, params, expected):
@@ -120,10 +131,6 @@ def test_filters_apply_to_list_and_export(client, create, genre, params, expecte
     create("喫茶店", visit_date="2026/05/01", scene="昼")
     params = {k: genre if v == "GENRE" else v for k, v in params.items()}
     assert sorted(list_names(client, **params)) == sorted(expected)
-        ({"scene": "昼"}, ["喫茶店"]),
-        ({"scene": "持ち帰り"}, []),
-        ({"scene": ""}, ["喫茶店", "寿司屋"]),
-        ({"scene": "昼", "genre_id": "GENRE"}, []),
 
     exported = client.get("/api/restaurants/export/", {**params, "format": "json"}).json()
     assert sorted(r["name"] for r in exported) == sorted(expected)
@@ -145,13 +152,6 @@ def test_order_puts_missing_values_last(client, create, order, expected):
     assert list_names(client, order=order) == expected
 
 
-def test_pages(client, create):
-    for i in range(51):
-        create(f"店{i:02}")
-    assert len(list_names(client, order="name_asc")) == 50
-    assert list_names(client, order="name_asc", page=2) == ["店50"]
-    assert client.get("/api/restaurants/", {"page": 99}).json()["page"] == 2
-    assert client.get("/api/restaurants/", {"page": 0}).json()["page"] == 1
 @pytest.mark.parametrize("order", ["created_at_desc", "name_asc", "rating_desc", "visit_date_desc"])
 def test_order_of_equal_values_is_fixed(client, create, session_factory, order):
     """並べ替えの最後のキーが一意でないと、PostgreSQL ではページの間で重複や抜けが出る。"""
@@ -163,6 +163,13 @@ def test_order_of_equal_values_is_fixed(client, create, session_factory, order):
     assert [r["id"] for r in body["items"]] == ids[::-1]
 
 
+def test_pages(client, create):
+    for i in range(51):
+        create(f"店{i:02}")
+    assert len(list_names(client, order="name_asc")) == 50
+    assert list_names(client, order="name_asc", page=2) == ["店50"]
+    assert client.get("/api/restaurants/", {"page": 99}).json()["page"] == 2
+    assert client.get("/api/restaurants/", {"page": 0}).json()["page"] == 1
 
 
 def test_non_numeric_page_is_bad_request(client):

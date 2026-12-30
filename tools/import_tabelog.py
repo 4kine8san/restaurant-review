@@ -30,6 +30,7 @@
 """
 
 import csv
+import math
 import os
 import re
 import sys
@@ -293,6 +294,17 @@ def parse_float(value: str) -> float | None:
         return None
 
 
+def average_rating(ratings: list[float | None]) -> float | None:
+    """入力済みの評価の平均を、画面と同じく小数点第2位で四捨五入する。
+
+    Python の round は 3.25 を 3.2 にする(偶数への丸め)ため使わない。
+    """
+    values = [r for r in ratings if r is not None]
+    if not values:
+        return None
+    return math.floor(sum(values) / len(values) * 10 + 0.5) / 10
+
+
 def parse_area_genre(raw: str) -> tuple[str, str]:
     """
     'エリア/ジャンル' フィールドをパースして (最寄り駅, ジャンル名) を返す。
@@ -372,13 +384,11 @@ def parse_row(row: dict, genre_name_to_id: dict[str, int]) -> dict:
 
     # 総合評価：「評価」列を優先し、なければサブ評価の平均
     rating_overall = parse_float(row.get("評価", ""))
-    if rating_overall is None:
-        subs = [
-            v
-            for v in [rating_food, rating_service, rating_atmosphere, rating_cp, rating_drinks]
-            if v is not None
-        ]
-        rating_overall = round(sum(subs) / len(subs) * 10) / 10 if subs else None
+    is_overall_from_tabelog = rating_overall is not None
+    if not is_overall_from_tabelog:
+        rating_overall = average_rating(
+            [rating_food, rating_service, rating_atmosphere, rating_cp, rating_drinks]
+        )
 
     # レビューコメント（タイトルを先頭に付加）
     title = row.get("タイトル(全文)", "").strip()
@@ -401,6 +411,7 @@ def parse_row(row: dict, genre_name_to_id: dict[str, int]) -> dict:
         "scene": "",
         "stars": None,
         "rating_overall": rating_overall,
+        "is_overall_from_tabelog": is_overall_from_tabelog,
         "rating_food": rating_food,
         "rating_service": rating_service,
         "rating_atmosphere": rating_atmosphere,

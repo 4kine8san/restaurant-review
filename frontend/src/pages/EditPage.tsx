@@ -106,7 +106,7 @@ export default function EditPage() {
             business_hours: r.business_hours ?? "",
             regular_holiday: r.regular_holiday ?? "",
           });
-          setHasTabelogRating(r.tabelog_id !== null && r.rating_overall !== null);
+          setHasTabelogRating(r.is_overall_from_tabelog);
           setPhotos(r.photos ?? []);
           setRestaurantId(r.id);
         })

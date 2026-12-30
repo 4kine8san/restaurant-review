@@ -13,6 +13,7 @@ const RESTAURANT = {
   id: 1,
   name: "寿司屋",
   tabelog_id: null,
+  is_overall_from_tabelog: false,
   rating_overall: 4.0,
   rating_food: 4.0,
   rating_service: null,
@@ -69,7 +70,7 @@ it("総合評価は、入力した評価だけの平均になる", async () => {
 });
 
 it("食べログの総合評価は、評価を変えても平均で上書きしない", async () => {
-  const user = await openExisting({ tabelog_id: "13000001", rating_overall: 3.6 });
+  const user = await openExisting({ is_overall_from_tabelog: true, rating_overall: 3.6 });
   await user.selectOptions(field("料理"), "5");
   expect(overall()).toBe("3.6");
   await save(user);
@@ -81,9 +82,10 @@ it("食べログの総合評価は、評価を変えても平均で上書きし�
   );
 });
 
-it("食べログの店でも、総合評価がなければ平均を使う", async () => {
-  await openExisting({ tabelog_id: "13000001", rating_overall: null });
-  expect(overall()).toBe("4.0");
+it("食べログの店でも、総合評価が食べログの値でなければ平均を使う", async () => {
+  const user = await openExisting({ tabelog_id: "13000001", rating_overall: 4.0 });
+  await user.selectOptions(field("料理"), "5");
+  expect(overall()).toBe("5.0");
 });
 
 it("新しい店を登録する", async () => {

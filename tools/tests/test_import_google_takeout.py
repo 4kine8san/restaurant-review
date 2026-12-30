@@ -110,9 +110,6 @@ def test_review_of_deleted_place_is_rejected():
         takeout.parse_review(feature)
 
 
-@pytest.mark.xfail(
-    strict=True, raises=AssertionError, reason="RR-B6: 画面では 3.3 になる平均が 3.2"
-)
 def test_overall_rating_is_rounded_like_the_screen():
     questions = [rating("食事", 3), rating("サービス", 3.5)]
     assert takeout.parse_review(make_feature(questions=questions))["rating_overall"] == 3.3
@@ -148,6 +145,9 @@ def test_find_matching_photos():
     matched = takeout.find_matching_photos(35.0, 139.0, reviewed_at, photos)
     assert matched == ["1日前", "2日前", "100m"]  # 近い順、同じ距離なら新しい順
 
+    many = [photo(str(i)) for i in range(11)]
+    limit = takeout.MAX_PHOTOS_PER_REVIEW
+    assert len(takeout.find_matching_photos(35.0, 139.0, reviewed_at, many)) == limit
 
 
 # ── 予行(--dry-run) ─────────────────────────────────────
@@ -181,6 +181,3 @@ def test_dry_run_works_without_the_api_server(dry_run):
     output = dry_run(refuse)
     assert "警告: 既存レストランを取得できない" in output
     assert "成功 1件 / スキップ 0件" in output
-    many = [photo(str(i)) for i in range(11)]
-    limit = takeout.MAX_PHOTOS_PER_REVIEW
-    assert len(takeout.find_matching_photos(35.0, 139.0, reviewed_at, many)) == limit

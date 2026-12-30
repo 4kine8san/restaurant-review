@@ -122,6 +122,7 @@ def _serialize_restaurant(r: Restaurant, include_thumb: bool = True) -> dict:
         "scene": r.scene,
         "stars": r.stars,
         "rating_overall": _maybe_float(r.rating_overall),
+        "is_overall_from_tabelog": r.is_overall_from_tabelog,
         "rating_food": _maybe_float(r.rating_food),
         "rating_service": _maybe_float(r.rating_service),
         "rating_atmosphere": _maybe_float(r.rating_atmosphere),
@@ -149,12 +150,12 @@ def restaurant_list(request):
     db = _get_db()
     try:
         if request.method == "GET":
-            query = db.query(Restaurant).filter(Restaurant.deleted_at.is_(None))
             try:
                 page = int(request.GET.get("page", 1))
             except ValueError:
                 return _error(msg.ERR_INVALID_REQUEST)
 
+            query = db.query(Restaurant).filter(Restaurant.deleted_at.is_(None))
             query = _apply_filters(query, request.GET)
             total = query.count()
             max_page = max(1, (total + PER_PAGE - 1) // PER_PAGE)
@@ -681,12 +682,12 @@ def _extract_store_info(search_text: str, name: str, api_key: str) -> dict:
     }
 
 
-@csrf_exempt
 def _is_rate_limited(e: Exception) -> bool:
     # 「rate」だけで探すと、generateContent など無関係な語を含むエラーまで制限と誤判定する
     return re.search(r"\b429\b|quota|rate.?limit", str(e), re.IGNORECASE) is not None
 
 
+@csrf_exempt
 @require_http_methods(["POST"])
 def restaurant_autofill(request):
     """Brave Search + Gemini で住所・電話番号・営業時間・定休日を自動補完する。"""

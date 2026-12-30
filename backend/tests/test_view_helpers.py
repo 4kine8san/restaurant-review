@@ -148,6 +148,7 @@ def _make_restaurant(**overrides):
         "scene": "夜",
         "stars": 4,
         "rating_overall": Decimal("4.2"),
+        "is_overall_from_tabelog": True,
         "rating_food": Decimal("4.5"),
         "rating_service": Decimal("4.0"),
         "rating_atmosphere": Decimal("4.0"),
