@@ -254,7 +254,7 @@ def test_photos_are_reordered_and_deleted(client, send, upload):
     client.delete(f"/api/photos/{second}/")
     body = client.get(detail).json()
     assert [p["id"] for p in body["photos"]] == [first]
-    assert body["thumbnail_url"] == f"/api/photos/{first}/thumb/"
+    assert body["thumbnail_photo_id"] == first
 
 
 def test_rotate_turns_photo_and_thumbnail(client, upload):

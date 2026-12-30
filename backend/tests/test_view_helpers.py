@@ -208,26 +208,26 @@ class TestSerializeRestaurant:
 
     def test_no_photos_means_no_thumbnail(self):
         data = _serialize_restaurant(_make_restaurant(photos=[]))
-        assert data["thumbnail_url"] is None
+        assert data["thumbnail_photo_id"] is None
         assert data["photo_count"] == 0
 
     def test_thumbnail_uses_first_active_photo(self):
         photos = [_photo(10), _photo(11)]
         data = _serialize_restaurant(_make_restaurant(photos=photos))
-        assert data["thumbnail_url"] == "/api/photos/10/thumb/"
+        assert data["thumbnail_photo_id"] == 10
         assert data["photo_count"] == 2
 
     def test_deleted_photos_excluded(self):
         # 先頭が論理削除済みなら次の有効写真がサムネイルになる
         photos = [_photo(10, deleted_at=datetime(2026, 4, 1)), _photo(11)]
         data = _serialize_restaurant(_make_restaurant(photos=photos))
-        assert data["thumbnail_url"] == "/api/photos/11/thumb/"
+        assert data["thumbnail_photo_id"] == 11
         assert data["photo_count"] == 1
 
     def test_include_thumb_false_skips_thumbnail(self):
-        # CSV/JSON エクスポート用: 写真があっても thumbnail_url は付けない
+        # CSV/JSON エクスポート用: 写真があっても thumbnail_photo_id は付けない
         photos = [_photo(10)]
         data = _serialize_restaurant(_make_restaurant(photos=photos), include_thumb=False)
-        assert data["thumbnail_url"] is None
+        assert data["thumbnail_photo_id"] is None
         # photo_count は写真の有無に関わらず数える
         assert data["photo_count"] == 1
