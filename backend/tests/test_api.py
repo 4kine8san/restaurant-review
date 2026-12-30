@@ -116,10 +116,14 @@ def test_broken_json_is_bad_request(send, method, path):
 )
 def test_filters_apply_to_list_and_export(client, create, genre, params, expected):
     create("寿司屋", nearest_station="新宿", genre_id=genre)
-    create("喫茶店", visit_date="2026/05/01")
+    create("喫茶店", visit_date="2026/05/01", scene="昼")
     params = {k: genre if v == "GENRE" else v for k, v in params.items()}
     assert sorted(list_names(client, **params)) == sorted(expected)
 
+        ({"scene": "昼"}, ["喫茶店"]),
+        ({"scene": "持ち帰り"}, []),
+        ({"scene": ""}, ["喫茶店", "寿司屋"]),
+        ({"scene": "昼", "genre_id": "GENRE"}, []),
     exported = client.get("/api/restaurants/export/", {**params, "format": "json"}).json()
     assert sorted(r["name"] for r in exported) == sorted(expected)
 

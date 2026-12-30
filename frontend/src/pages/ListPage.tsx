@@ -3,7 +3,7 @@ import { useNavigate, Link } from "react-router-dom";
 import { listRestaurants, deleteRestaurant, exportUrl } from "../api/restaurants";
 import { listMasters } from "../api/masters";
 import type { Restaurant, Master } from "../types";
-import { DISPLAY_MODES, ORDER_OPTIONS } from "../constants";
+import { DISPLAY_MODES, ORDER_OPTIONS, SCENES } from "../constants";
 import type { DisplayMode } from "../constants";
 import { useListState } from "../hooks/useListState";
 import RestaurantCard from "../components/RestaurantCard";
@@ -100,7 +100,7 @@ export default function ListPage({ isAdmin, onLogout, onLogin }: Props) {
             >
               検索
             </button>
-            {(keyword || state.params.genre_id) && (
+            {(keyword || state.params.genre_id || state.params.scene) && (
               <button
                 type="button"
                 onClick={() => {
@@ -162,6 +162,23 @@ export default function ListPage({ isAdmin, onLogout, onLogin }: Props) {
             {genres.map((g) => (
               <option key={g.id} value={g.id}>
                 {g.value}
+              </option>
+            ))}
+          </select>
+
+          <select
+            value={state.params.scene ?? ""}
+            onChange={(e) =>
+              update({
+                params: { ...state.params, scene: e.target.value || undefined, page: 1 },
+              })
+            }
+            className="border border-gray-300 rounded-lg px-2 py-1 text-sm focus:outline-none focus:ring-2 focus:ring-amber-400"
+          >
+            <option value="">利用シーン: すべて</option>
+            {SCENES.map((scene) => (
+              <option key={scene} value={scene}>
+                {scene}
               </option>
             ))}
           </select>

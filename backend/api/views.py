@@ -93,6 +93,9 @@ def _maybe_float(v) -> float | None:
 
 def _serialize_restaurant(r: Restaurant, include_thumb: bool = True) -> dict:
     active_photos = [p for p in r.photos if p.deleted_at is None]
+    scene = params.get("scene")
+    if scene:
+        query = query.filter(Restaurant.scene == scene)
     # URL は、API の場所を知っているフロントエンドが組み立てる
     thumbnail_photo_id = active_photos[0].id if include_thumb and active_photos else None
     return {
