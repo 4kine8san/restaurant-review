@@ -56,6 +56,7 @@ class Restaurant(Base):
     phone = Column(String(30), nullable=True)
     business_hours = Column(Text, nullable=True)
     regular_holiday = Column(String(100), nullable=True)
+    # 日時は UTC で保存する
     created_at = Column(DateTime, default=datetime.utcnow)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
     deleted_at = Column(DateTime, nullable=True)

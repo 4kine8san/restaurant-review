@@ -7,7 +7,8 @@ import re
 import secrets
 import urllib.parse
 import urllib.request
-from datetime import datetime
+from datetime import UTC, datetime
+from zoneinfo import ZoneInfo
 
 from django.http import HttpResponse, JsonResponse
 from django.views.decorators.csrf import csrf_exempt
@@ -241,6 +242,13 @@ def restaurant_detail(request, pk: int):
         db.close()
 
 
+def _to_jst_date(utc: datetime | None) -> str:
+    """DB の日時(UTC、時差の情報なし)を日本時間の日付にする。"""
+    if utc is None:
+        return ""
+    return utc.replace(tzinfo=UTC).astimezone(ZoneInfo("Asia/Tokyo")).strftime("%Y-%m-%d")
+
+
 @require_http_methods(["GET"])
 def restaurant_export(request):
     db = _get_db()
@@ -299,7 +307,7 @@ def restaurant_export(request):
                     r.visit_date or "",
                     r.review_comment or "",
                     r.notes or "",
-                    r.created_at.strftime("%Y-%m-%d") if r.created_at else "",
+                    _to_jst_date(r.created_at),
                 ]
             )
         response = HttpResponse(

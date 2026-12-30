@@ -184,6 +184,22 @@ def test_csv_export_can_be_opened_in_excel(client, create, genre):
     assert (row["名前"], row["ジャンル"], row["総合"]) == ('寿司,"屋"', "寿司", "4.2")
 
 
+@pytest.mark.parametrize(
+    ("created_at", "expected"),
+    [
+        (datetime(2026, 4, 30, 14, 59), "2026-04-30"),
+        (datetime(2026, 4, 30, 15, 0), "2026-05-01"),  # 日本時間の 0 時
+    ],
+)
+def test_csv_created_date_is_in_japan_time(client, create, session_factory, created_at, expected):
+    create()
+    with session_factory() as db:
+        db.query(Restaurant).update({"created_at": created_at})
+        db.commit()
+    content = client.get("/api/restaurants/export/").content.decode("utf-8-sig")
+    assert next(csv.DictReader(io.StringIO(content)))["登録日"] == expected
+
+
 # ── 集計 ─────────────────────────────────────────────────
 @pytest.fixture
 def stats(client):
