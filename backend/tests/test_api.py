@@ -332,13 +332,8 @@ def test_autofill_returns_store_info(autofill):
         ("429 Too Many Requests", msg.ERR_AUTOFILL_RATE_LIMIT),
         ("429 quota exceeded: requests per day", msg.ERR_AUTOFILL_DAILY_QUOTA),
         ("接続できません", msg.ERR_AUTOFILL_FAILED),
-        pytest.param(
-            "404 model does not support generateContent",
-            msg.ERR_AUTOFILL_FAILED,
-            marks=pytest.mark.xfail(
-                raises=AssertionError, reason="RR-B5: generateContent の rate を制限と誤判定する"
-            ),
-        ),
+        ("Rate limit exceeded", msg.ERR_AUTOFILL_RATE_LIMIT),
+        ("404 model does not support generateContent", msg.ERR_AUTOFILL_FAILED),
     ],
 )
 def test_autofill_error_message(autofill, error, message):

@@ -682,6 +682,11 @@ def restaurant_autofill(request):
     except json.JSONDecodeError:
         return _error(msg.ERR_INVALID_REQUEST)
 
+def _is_rate_limited(e: Exception) -> bool:
+    # 「rate」だけで探すと、generateContent など無関係な語を含むエラーまで制限と誤判定する
+    return re.search(r"\b429\b|quota|rate.?limit", str(e), re.IGNORECASE) is not None
+
+
     name = (body.get("name") or "").strip()
     nearest_station = (body.get("nearest_station") or "").strip()
     if not name:
@@ -703,9 +708,8 @@ def restaurant_autofill(request):
         return JsonResponse(info)
     except Exception as e:
         logger.exception("autofill name=%s", name)
-        err = str(e)
-        if "429" in err or "quota" in err.lower() or "rate" in err.lower():
-            if "day" in err.lower():
+        if _is_rate_limited(e):
+            if "day" in str(e).lower():
                 return _error(msg.ERR_AUTOFILL_DAILY_QUOTA, 503)
             return _error(msg.ERR_AUTOFILL_RATE_LIMIT, 503)
         return _error(msg.ERR_AUTOFILL_FAILED, 500)
