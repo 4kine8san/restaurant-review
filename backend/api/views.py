@@ -113,6 +113,17 @@ def _apply_order(query, order: str):
     return query.order_by(column, Restaurant.id.desc())
 
 
+def _genre_exists(db, genre_id: int | None) -> bool:
+    """保存できるジャンルか。未設定も可とする。
+
+    削除済みのジャンルも可とする。それを使っている店を、画面から保存できなくなるため。
+    """
+    if genre_id is None:
+        return True
+    query = db.query(Master.id).filter(Master.id == genre_id, Master.category == "genre")
+    return query.first() is not None
+
+
 def _maybe_float(v) -> float | None:
     return float(v) if v is not None else None
 
@@ -186,6 +197,9 @@ def restaurant_list(request):
         except ValidationError as e:
             return _validation_error(request, e, msg.ERR_INVALID_INPUT)
 
+        if not _genre_exists(db, data.genre_id):
+            return _error(msg.ERR_INVALID_INPUT, details={"genre_id": msg.ERR_GENRE_NOT_FOUND})
+
         restaurant = Restaurant(**data.model_dump())
         db.add(restaurant)
         db.commit()
@@ -228,6 +242,8 @@ def restaurant_detail(request, pk: int):
             except ValidationError as e:
                 return _validation_error(request, e, msg.ERR_INVALID_INPUT)
             updates = patch.model_dump(exclude_unset=True)
+            if not _genre_exists(db, updates.get("genre_id")):
+                return _error(msg.ERR_INVALID_INPUT, details={"genre_id": msg.ERR_GENRE_NOT_FOUND})
             for field, value in updates.items():
                 setattr(restaurant, field, value)
             restaurant.updated_at = datetime.utcnow()
