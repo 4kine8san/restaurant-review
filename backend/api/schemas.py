@@ -5,6 +5,21 @@ from pydantic import BaseModel, Field, field_validator
 _VALID_SCENES = {"", "朝", "昼", "夜", "持ち帰り", "その他"}
 
 
+_OPTIONAL_TEXT_FIELDS = (
+    "nearest_station",
+    "scene",
+    "visit_date",
+    "review_comment",
+    "notes",
+    "tabelog_id",
+    "prefecture",
+    "address",
+    "phone",
+    "business_hours",
+    "regular_holiday",
+)
+
+
 class RestaurantCreate(BaseModel):
     name: str = Field(..., min_length=1, max_length=200)
     nearest_station: str | None = Field(None, max_length=100)
@@ -34,6 +49,12 @@ class RestaurantCreate(BaseModel):
         if v is not None and v not in _VALID_SCENES:
             raise ValueError(f"scene は {sorted(_VALID_SCENES)} のいずれかである必要があります")
         return v
+
+    @field_validator(*_OPTIONAL_TEXT_FIELDS)
+    @classmethod
+    def blank_to_none(cls, v: str | None) -> str | None:
+        """画面などは未入力を空文字で送るため、保存する値は null にそろえる"""
+        return v if v and v.strip() else None
 
 
 class RestaurantUpdate(RestaurantCreate):
