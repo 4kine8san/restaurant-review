@@ -1,7 +1,9 @@
 """import_tabelog.py の CSV の読み取りを確認する。API サーバーは使わない。"""
 
+import csv
 import re
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -125,3 +127,61 @@ def test_genre_missing_from_master_becomes_other_with_warning(capsys):
     review = parse(**{"エリア/ジャンル": "（新宿/カレー）"})
     assert (review["genre_id"], review["_mapped_genre"]) == (99, "その他")
     assert "ジャンル「カレー」がマスタにありません(寿司屋)" in capsys.readouterr().out
+
+
+# ── 再インポート ─────────────────────────────────────────
+@pytest.fixture
+def import_csv(monkeypatch, tmp_path):
+    """CSV を取り込み、{ID: コメント} を返す。API の代わりに、登録済みの記録をメモリーに持つ。"""
+    records = {}
+
+    def get(url, params, timeout):
+        items = [{"id": pk, **record} for pk, record in reversed(records.items())]
+        if url.endswith("/masters/"):
+            items = [{"id": 99, "value": "その他"}]
+        return SimpleNamespace(ok=True, json=lambda: {"items": items, "total": len(items)})
+
+    def create(payload):
+        records[len(records) + 1] = payload
+        return len(records)
+
+    monkeypatch.setattr(tabelog.requests, "get", get)
+    monkeypatch.setattr(tabelog, "create_restaurant", create)
+    monkeypatch.setattr(tabelog, "update_restaurant", lambda pk, body: records[pk].update(body))
+
+    def _import(*rows, options=()):
+        with open(tmp_path / "tabelog_reviews.csv", "w", encoding="utf-8-sig", newline="") as f:
+            writer = csv.writer(f)
+            writer.writerow(["店名", "店舗ID", "訪問日", "コメント(全文)"])
+            writer.writerows(["寿司屋", *row] for row in rows)
+        monkeypatch.setattr(tabelog.sys, "argv", ["import_tabelog.py", str(tmp_path), *options])
+        tabelog.main()
+        return {pk: record["review_comment"] for pk, record in records.items()}
+
+    return _import
+
+
+@pytest.mark.parametrize(
+    "rows",
+    [
+        [("1", "2026/05/01", "再訪"), ("1", "2025/01/01", "初回")],
+        [("1", "2026/05/01", "昼"), ("1", "2026/05/01", "夜")],
+        [("1", "", "A"), ("1", "2026/05/01", "B")],
+    ],
+)
+def test_reviews_of_the_same_restaurant_survive_reimport(import_csv, rows):
+    comments = {i: comment for i, (_, _, comment) in enumerate(rows, 1)}
+    assert import_csv(*rows) == comments
+    assert import_csv(*rows) == comments
+
+
+def test_new_visit_is_added_and_the_edited_review_is_updated(import_csv):
+    import_csv(("1", "2025/01/01", "初回"))
+    rows = [("1", "2026/05/01", "再訪"), ("1", "2025/01/01", "初回(修正)")]
+    assert import_csv(*rows) == {1: "初回(修正)", 2: "再訪"}
+
+
+def test_skip_existing_adds_only_new_visits(import_csv):
+    import_csv(("1", "2025/01/01", "初回"))
+    rows = [("1", "2026/05/01", "再訪"), ("1", "2025/01/01", "初回(修正)")]
+    assert import_csv(*rows, options=["--skip-existing"]) == {1: "初回", 2: "再訪"}

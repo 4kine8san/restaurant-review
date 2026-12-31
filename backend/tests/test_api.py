@@ -9,7 +9,7 @@ import pytest
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import Client
 from PIL import Image
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, event
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
@@ -78,6 +78,14 @@ def test_update_changes_only_sent_fields(client, send, create):
     assert (body["name"], body["rating_overall"], body["notes"]) == ("寿司屋", 4.2, "更新")
 
 
+def test_name_cannot_be_cleared(client, send, create):
+    pk = create("寿司屋")
+    response = send("put", f"restaurants/{pk}/", {"name": None})
+    assert response.status_code == 400
+    assert list(response.json()["details"]) == ["name"]
+    assert list_names(client) == ["寿司屋"]
+
+
 def test_overall_from_tabelog_is_kept_unless_sent(client, send, create):
     pk = create(rating_overall=3.6, is_overall_from_tabelog=True)
     send("put", f"restaurants/{pk}/", {"rating_food": 5.0})
@@ -100,7 +108,12 @@ def test_invalid_field_is_explained(send):
 
 @pytest.mark.parametrize(
     ("method", "path"),
-    [("post", "restaurants/"), ("put", "photos/reorder/"), ("post", "masters/")],
+    [
+        ("post", "restaurants/"),
+        ("put", "photos/reorder/"),
+        ("post", "masters/"),
+        ("post", "restaurants/autofill/"),
+    ],
 )
 def test_broken_json_is_bad_request(send, method, path):
     response = send(method, path, "{")
@@ -182,6 +195,22 @@ def test_csv_export_can_be_opened_in_excel(client, create, genre):
     assert content.startswith(b"\xef\xbb\xbf")  # BOM
     row = next(csv.DictReader(io.StringIO(content.decode("utf-8-sig"))))
     assert (row["名前"], row["ジャンル"], row["総合"]) == ('寿司,"屋"', "寿司", "4.2")
+
+
+@pytest.mark.parametrize(
+    ("created_at", "expected"),
+    [
+        (datetime(2026, 4, 30, 14, 59), "2026-04-30"),
+        (datetime(2026, 4, 30, 15, 0), "2026-05-01"),  # 日本時間の 0 時
+    ],
+)
+def test_csv_created_date_is_in_japan_time(client, create, session_factory, created_at, expected):
+    create()
+    with session_factory() as db:
+        db.query(Restaurant).update({"created_at": created_at})
+        db.commit()
+    content = client.get("/api/restaurants/export/").content.decode("utf-8-sig")
+    assert next(csv.DictReader(io.StringIO(content)))["登録日"] == expected
 
 
 # ── 集計 ─────────────────────────────────────────────────
@@ -286,6 +315,21 @@ def test_rotate_turns_photo_and_thumbnail(client, upload):
         assert image_size(client, pk) == image_size(client, f"{pk}/thumb") == size
 
 
+def test_list_and_export_do_not_read_images(client, upload, session_factory):
+    upload()
+    statements = []
+
+    @event.listens_for(session_factory.kw["bind"], "before_cursor_execute")
+    def record(conn, cursor, statement, *args):
+        statements.append(statement)
+
+    [item] = client.get("/api/restaurants/").json()["items"]
+    client.get("/api/restaurants/export/", {"format": "json"})
+    assert item["photo_count"] == 1
+    assert any("FROM photos" in s for s in statements)
+    assert not any("image_data" in s or "thumbnail_data" in s for s in statements)
+
+
 def test_broken_photo_is_rejected(upload):
     response = upload(SimpleUploadedFile("a.jpg", b"not an image"))
     assert response.status_code == 400
@@ -356,6 +400,23 @@ def test_autofill_returns_store_info(autofill):
 )
 def test_autofill_error_message(autofill, error, message):
     assert autofill(RuntimeError(error)).json()["error"] == message
+
+
+@pytest.mark.parametrize(
+    ("body", "message"),
+    [
+        ([], msg.ERR_INVALID_INPUT),
+        ({"name": 1}, msg.ERR_INVALID_INPUT),
+        ({"name": "あ" * 201}, msg.ERR_INVALID_INPUT),
+        ({"name": "寿司屋", "nearest_station": ["新宿"]}, msg.ERR_INVALID_INPUT),
+        ({}, msg.ERR_RESTAURANT_NAME_REQUIRED),
+        ({"name": None}, msg.ERR_RESTAURANT_NAME_REQUIRED),
+        ({"name": "  "}, msg.ERR_RESTAURANT_NAME_REQUIRED),
+    ],
+)
+def test_autofill_rejects_invalid_input(send, body, message):
+    response = send("post", "restaurants/autofill/", body)
+    assert (response.status_code, response.json()["error"]) == (400, message)
 
 
 @pytest.mark.parametrize(

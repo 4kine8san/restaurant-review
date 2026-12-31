@@ -7,7 +7,8 @@ import re
 import secrets
 import urllib.parse
 import urllib.request
-from datetime import datetime
+from datetime import UTC, datetime
+from zoneinfo import ZoneInfo
 
 from django.http import HttpResponse, JsonResponse
 from django.views.decorators.csrf import csrf_exempt
@@ -19,7 +20,14 @@ from database.connection import SessionLocal
 from database.models import Master, Photo, Restaurant
 
 from . import messages as msg
-from .schemas import AdminVerify, MasterCreate, PhotoReorder, RestaurantCreate, RestaurantUpdate
+from .schemas import (
+    AdminVerify,
+    AutofillRequest,
+    MasterCreate,
+    PhotoReorder,
+    RestaurantCreate,
+    RestaurantUpdate,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -241,6 +249,13 @@ def restaurant_detail(request, pk: int):
         db.close()
 
 
+def _to_jst_date(utc: datetime | None) -> str:
+    """DB の日時(UTC、時差の情報なし)を日本時間の日付にする。"""
+    if utc is None:
+        return ""
+    return utc.replace(tzinfo=UTC).astimezone(ZoneInfo("Asia/Tokyo")).strftime("%Y-%m-%d")
+
+
 @require_http_methods(["GET"])
 def restaurant_export(request):
     db = _get_db()
@@ -299,7 +314,7 @@ def restaurant_export(request):
                     r.visit_date or "",
                     r.review_comment or "",
                     r.notes or "",
-                    r.created_at.strftime("%Y-%m-%d") if r.created_at else "",
+                    _to_jst_date(r.created_at),
                 ]
             )
         response = HttpResponse(
@@ -692,12 +707,12 @@ def _is_rate_limited(e: Exception) -> bool:
 def restaurant_autofill(request):
     """Brave Search + Gemini で住所・電話番号・営業時間・定休日を自動補完する。"""
     try:
-        body = json.loads(request.body)
-    except json.JSONDecodeError:
-        return _error(msg.ERR_INVALID_REQUEST)
+        data = AutofillRequest.model_validate_json(request.body)
+    except ValidationError as e:
+        return _validation_error(request, e, msg.ERR_INVALID_INPUT)
 
-    name = (body.get("name") or "").strip()
-    nearest_station = (body.get("nearest_station") or "").strip()
+    name = (data.name or "").strip()
+    nearest_station = (data.nearest_station or "").strip()
     if not name:
         return _error(msg.ERR_RESTAURANT_NAME_REQUIRED)
 

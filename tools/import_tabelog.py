@@ -19,9 +19,12 @@
 オプション:
   --dry-run        DBへの書き込みを行わず、インポート内容のみ確認する
   --skip-photos    写真のアップロードをスキップする
-  --skip-existing  既存（同一店舗ID）のレストランは更新せずスキップする。
+  --skip-existing  既存（店舗IDと訪問日が同じ）のレビューは更新せずスキップする。
                    未インポートの新規レビューのみを登録したい場合に使う。
                    アプリ上で手入力した利用シーン・備考などの上書きを防げる
+
+同じ店を複数回訪問したレビューは、訪問ごとに別の記録として登録する。
+既存の記録は店舗IDと訪問日で探すため、アプリ上で訪問日を変えた記録は見つからず、新しい記録が増える。
 
 例:
   python tools/import_tabelog.py ../export-tabelog-review
@@ -332,9 +335,9 @@ def fetch_genre_masters() -> dict[str, int]:
     return {item["value"]: item["id"] for item in resp.json().get("items", [])}
 
 
-def fetch_all_restaurants() -> dict[str, int]:
-    """全レストランを全ページ取得し {tabelog_id: id} の辞書を返す（tabelog_id が未設定のものは除外）"""
-    result: dict[str, int] = {}
+def fetch_restaurant_ids_by_visit() -> dict[tuple[str, str], list[int]]:
+    """全レストランを取得し {(tabelog_id, 訪問日): [id, ...]} を返す（tabelog_id が未設定のものは除外）"""
+    result: dict[tuple[str, str], list[int]] = {}
     page = 1
     while True:
         resp = requests.get(f"{API_BASE}/restaurants/", params={"page": page}, timeout=10)
@@ -343,11 +346,22 @@ def fetch_all_restaurants() -> dict[str, int]:
         for item in data.get("items", []):
             tid = item.get("tabelog_id")
             if tid:
-                result[tid] = item["id"]
+                result.setdefault((tid, item["visit_date"] or ""), []).append(item["id"])
         if page * data.get("per_page", 50) >= data.get("total", 0):
             break
         page += 1
+    for ids in result.values():
+        ids.sort()
     return result
+
+
+def take_existing_id(ids_by_visit: dict[tuple[str, str], list[int]], review: dict) -> int | None:
+    """review の登録先の ID を取り出す。無ければ None
+
+    店舗IDも訪問日も同じ行が複数あるとき、同じ記録を上書きし合わないよう、一度使った ID は除く。
+    """
+    ids = ids_by_visit.get((review["tabelog_id"], review["visit_date"]))
+    return ids.pop(0) if ids else None
 
 
 # ──────────────────────────── CSV パース ────────────────────────────
@@ -480,23 +494,24 @@ def main() -> None:
     if dry_run:
         log("【DRY RUN モード】DBへの書き込みは行いません\n")
     if skip_existing:
-        log("【--skip-existing】既存（同一店舗ID）のレストランは更新せずスキップします\n")
+        log("【--skip-existing】既存（店舗IDと訪問日が同じ）のレビューは更新せずスキップします\n")
 
     # CSV 読み込み
     with open(csv_path, encoding="utf-8-sig", newline="") as f:
         rows = list(csv.DictReader(f))
     log(f"レビュー数: {len(rows)} 件\n")
 
-    # API 疎通確認 + 既存レストラン名の取得（名前→IDの辞書）
+    # API 疎通確認 + 既存レストランの取得
     genre_name_to_id: dict[str, int] = {}
-    existing_tabelog_id_to_id: dict[str, int] = {}
+    ids_by_visit: dict[tuple[str, str], list[int]] = {}
     if not dry_run:
         try:
             genre_name_to_id = fetch_genre_masters()
-            existing_tabelog_id_to_id = fetch_all_restaurants()
-            if existing_tabelog_id_to_id:
+            ids_by_visit = fetch_restaurant_ids_by_visit()
+            existing_count = sum(map(len, ids_by_visit.values()))
+            if existing_count:
                 log(
-                    f"既存レストラン（tabelog_id あり）{len(existing_tabelog_id_to_id)} 件を検出。同一店舗IDは更新します。\n"
+                    f"既存レストラン（tabelog_id あり）{existing_count} 件を検出。店舗IDと訪問日が同じものは更新します。\n"
                 )
         except requests.ConnectionError:
             log(f"エラー: APIサーバーに接続できません ({API_BASE})")
@@ -506,11 +521,10 @@ def main() -> None:
         # dry-run 時もマスタ・既存レストランを取得して正確に表示する
         try:
             genre_name_to_id = fetch_genre_masters()
-            existing_tabelog_id_to_id = fetch_all_restaurants()
-            if existing_tabelog_id_to_id:
-                log(
-                    f"既存レストラン（tabelog_id あり）{len(existing_tabelog_id_to_id)} 件を検出。\n"
-                )
+            ids_by_visit = fetch_restaurant_ids_by_visit()
+            existing_count = sum(map(len, ids_by_visit.values()))
+            if existing_count:
+                log(f"既存レストラン（tabelog_id あり）{existing_count} 件を検出。\n")
         except Exception:
             log("警告: マスタ/既存データを取得できませんでした。")
 
@@ -528,7 +542,7 @@ def main() -> None:
             payload = {k: v for k, v in review.items() if not k.startswith("_")}
 
             if dry_run:
-                existing_id = existing_tabelog_id_to_id.get(review["tabelog_id"])
+                existing_id = take_existing_id(ids_by_visit, review)
                 if existing_id:
                     action = (
                         f"SKIP(id={existing_id})" if skip_existing else f"UPDATE(id={existing_id})"
@@ -545,7 +559,7 @@ def main() -> None:
                 dry_count += 1
                 continue
 
-            existing_id = existing_tabelog_id_to_id.get(review["tabelog_id"])
+            existing_id = take_existing_id(ids_by_visit, review)
 
             if existing_id and skip_existing:
                 # 既存レコードは更新せずスキップ（手入力データの上書きを防ぐ）
