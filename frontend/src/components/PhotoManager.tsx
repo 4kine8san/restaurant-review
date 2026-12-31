@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useRef, useState, type Dispatch, type SetStateAction } from "react";
 import { createPortal } from "react-dom";
 import type { PhotoMeta } from "../types";
 import {
@@ -13,7 +13,8 @@ import {
 interface Props {
   restaurantId: number;
   photos: PhotoMeta[];
-  onChange: (photos: PhotoMeta[]) => void;
+  /** 通信を待つ間に変わった一覧を古い内容で上書きしないよう、更新関数も渡す */
+  onChange: Dispatch<SetStateAction<PhotoMeta[]>>;
 }
 
 // サーバー側で回転した画像をブラウザキャッシュ越しに再取得させるための
@@ -43,13 +44,12 @@ export default function PhotoManager({ restaurantId, photos, onChange }: Props) 
     }
     setLoading(true);
     setError("");
-    let current = [...photos];
     for (let i = 0; i < images.length; i++) {
       if (images.length > 1) setProgress(`${i + 1} / ${images.length}`);
       try {
         const result = await uploadPhoto(restaurantId, images[i]);
-        current = [...current, { id: result.id, sort_order: result.sort_order, rotation: 0 }];
-        onChange(current);
+        const uploaded = { id: result.id, sort_order: result.sort_order, rotation: 0 };
+        onChange((current) => [...current, uploaded]);
       } catch (err) {
         setError(
           images.length > 1
@@ -74,7 +74,7 @@ export default function PhotoManager({ restaurantId, photos, onChange }: Props) 
   const handleZoneDragOver = (e: React.DragEvent) => {
     if (isSortingRef.current) return;
     e.preventDefault();
-    setIsFileDragging(true);
+    setIsFileDragging(!loading);
   };
   const handleZoneDragLeave = (e: React.DragEvent) => {
     if (!e.currentTarget.contains(e.relatedTarget as Node)) setIsFileDragging(false);
@@ -83,6 +83,7 @@ export default function PhotoManager({ restaurantId, photos, onChange }: Props) 
     if (isSortingRef.current) return;
     e.preventDefault();
     setIsFileDragging(false);
+    if (loading) return;
     await uploadFiles(Array.from(e.dataTransfer.files));
   };
 
@@ -91,8 +92,10 @@ export default function PhotoManager({ restaurantId, photos, onChange }: Props) 
   const handleRotate = async (photo: PhotoMeta) => {
     try {
       await rotatePhoto(photo.id);
-      onChange(
-        photos.map((p) => (p.id === photo.id ? { ...p, rotation: (photo.rotation + 90) % 360 } : p))
+      onChange((current) =>
+        current.map((p) =>
+          p.id === photo.id ? { ...p, rotation: (photo.rotation + 90) % 360 } : p
+        )
       );
     } catch (err) {
       setError(err instanceof Error ? err.message : "回転に失敗しました");
@@ -103,10 +106,10 @@ export default function PhotoManager({ restaurantId, photos, onChange }: Props) 
     if (!confirm("この写真を削除しますか?")) return;
     try {
       await deletePhoto(photo.id);
-      const updated = photos
-        .filter((p) => p.id !== photo.id)
-        .map((p, i) => ({ ...p, sort_order: i }));
-      onChange(updated);
+      const removePhoto = (list: PhotoMeta[]) =>
+        list.filter((p) => p.id !== photo.id).map((p, i) => ({ ...p, sort_order: i }));
+      onChange(removePhoto);
+      const updated = removePhoto(photos);
       if (updated.length > 0) await reorderPhotos(updated.map((p) => p.id));
     } catch (err) {
       setError(err instanceof Error ? err.message : "削除に失敗しました");
@@ -213,7 +216,7 @@ export default function PhotoManager({ restaurantId, photos, onChange }: Props) 
           return (
             <div
               key={photo.id}
-              draggable
+              draggable={!loading}
               onDragStart={(e) => onSortDragStart(e, i)}
               onDragOver={(e) => onSortDragOver(e, i)}
               onDrop={(e) => onSortDrop(e, i)}
@@ -242,7 +245,8 @@ export default function PhotoManager({ restaurantId, photos, onChange }: Props) 
                 <button
                   type="button"
                   onClick={() => movePhoto(i, -1)}
-                  className="p-1 hover:text-amber-300"
+                  disabled={loading}
+                  className="p-1 hover:text-amber-300 disabled:opacity-40"
                   title="前へ"
                 >
                   ◀
@@ -250,7 +254,8 @@ export default function PhotoManager({ restaurantId, photos, onChange }: Props) 
                 <button
                   type="button"
                   onClick={() => handleRotate(photo)}
-                  className="p-1 hover:text-amber-300"
+                  disabled={loading}
+                  className="p-1 hover:text-amber-300 disabled:opacity-40"
                   title="回転"
                 >
                   ↻
@@ -258,7 +263,8 @@ export default function PhotoManager({ restaurantId, photos, onChange }: Props) 
                 <button
                   type="button"
                   onClick={() => movePhoto(i, 1)}
-                  className="p-1 hover:text-amber-300"
+                  disabled={loading}
+                  className="p-1 hover:text-amber-300 disabled:opacity-40"
                   title="後へ"
                 >
                   ▶
@@ -266,7 +272,8 @@ export default function PhotoManager({ restaurantId, photos, onChange }: Props) 
                 <button
                   type="button"
                   onClick={() => handleDelete(photo)}
-                  className="p-1 hover:text-red-400"
+                  disabled={loading}
+                  className="p-1 hover:text-red-400 disabled:opacity-40"
                   title="削除"
                 >
                   ✕
