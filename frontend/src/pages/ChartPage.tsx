@@ -39,13 +39,17 @@ export default function ChartPage() {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
+    // 軸を続けて切り替えたとき、前の軸の応答で上書きしない
+    const controller = new AbortController();
+    const { signal } = controller;
     setLoading(true);
     setError(null);
     client
-      .get<StatsResponse>(`/stats/?x_axis=${xAxis}&y_axis=${yAxis}`)
-      .then((res) => setData(res.data.data))
-      .catch((e: Error) => setError(e.message))
-      .finally(() => setLoading(false));
+      .get<StatsResponse>(`/stats/?x_axis=${xAxis}&y_axis=${yAxis}`, { signal })
+      .then((res) => !signal.aborted && setData(res.data.data))
+      .catch((e: Error) => !signal.aborted && setError(e.message))
+      .finally(() => !signal.aborted && setLoading(false));
+    return () => controller.abort();
   }, [xAxis, yAxis]);
 
   const yLabel = Y_OPTIONS.find((o) => o.value === yAxis)?.label ?? "";

@@ -1,4 +1,4 @@
-import { AxiosError, type AxiosResponse } from "axios";
+import { AxiosError, CanceledError, type AxiosResponse } from "axios";
 import { beforeEach, expect, it, vi } from "vitest";
 import client from "./client";
 
@@ -23,4 +23,11 @@ it.each([
       Promise.reject(new AxiosError("失敗", "", config, null, response as AxiosResponse)),
   });
   await expect(request).rejects.toThrow(expected);
+});
+
+it("取り消した通信は、失敗として記録せずそのまま伝える", async () => {
+  const canceled = new CanceledError();
+  const request = client.get("/stats/", { adapter: () => Promise.reject(canceled) });
+  await expect(request).rejects.toBe(canceled);
+  expect(console.error).not.toHaveBeenCalled();
 });
