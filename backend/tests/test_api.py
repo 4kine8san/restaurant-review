@@ -4,6 +4,7 @@ import csv
 import io
 import json
 from datetime import datetime
+from urllib.error import HTTPError
 
 import pytest
 from django.core.files.uploadedfile import SimpleUploadedFile
@@ -450,6 +451,18 @@ def test_autofill_returns_store_info(autofill):
 )
 def test_autofill_error_message(autofill, error, message):
     assert autofill(RuntimeError(error)).json()["error"] == message
+
+
+@pytest.mark.parametrize(
+    ("status", "message"),
+    [(429, msg.ERR_AUTOFILL_SEARCH_RATE_LIMIT), (500, msg.ERR_AUTOFILL_FAILED)],
+)
+def test_autofill_search_error_message(autofill, monkeypatch, status, message):
+    def search(query, api_key):
+        raise HTTPError("https://api.search.brave.com", status, "error", None, None)
+
+    monkeypatch.setattr(views, "_brave_search", search)
+    assert autofill({}).json()["error"] == message
 
 
 @pytest.mark.parametrize(

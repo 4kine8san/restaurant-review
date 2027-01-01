@@ -739,11 +739,18 @@ def restaurant_autofill(request):
     if not gemini_key:
         return _error(msg.ERR_AUTOFILL_GEMINI_KEY_NOT_SET, 500)
 
+    query = " ".join(
+        filter(None, [name, nearest_station, "住所", "電話番号", "営業時間", "定休日"])
+    )
     try:
-        query = " ".join(
-            filter(None, [name, nearest_station, "住所", "電話番号", "営業時間", "定休日"])
-        )
         search_text = _brave_search(query, brave_key)
+    except Exception as e:
+        logger.exception("autofill search name=%s", name)
+        if _is_rate_limited(e):
+            return _error(msg.ERR_AUTOFILL_SEARCH_RATE_LIMIT, 503)
+        return _error(msg.ERR_AUTOFILL_FAILED, 500)
+
+    try:
         info = _extract_store_info(search_text, name, gemini_key)
         return JsonResponse(info)
     except Exception as e:
