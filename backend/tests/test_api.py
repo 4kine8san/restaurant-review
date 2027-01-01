@@ -148,6 +148,15 @@ def test_broken_json_is_bad_request(send, method, path):
 
 # ── 絞り込み・並び順・ページ ─────────────────────────────
 @pytest.mark.parametrize(
+    ("keyword", "expected"), [("100%", ["100%食堂"]), ("a_b", ["A_B"]), ("/", ["1/2"])]
+)
+def test_keyword_treats_symbols_literally(client, create, keyword, expected):
+    for name in ("100%食堂", "100点食堂", "A_B", "AxB", "1/2"):
+        create(name)
+    assert list_names(client, keyword=keyword) == expected
+
+
+@pytest.mark.parametrize(
     ("params", "expected"),
     [
         ({}, ["喫茶店", "寿司屋"]),

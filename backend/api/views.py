@@ -94,9 +94,9 @@ def _apply_filters(query, params):
     keyword = params.get("keyword", "").strip()
     if keyword:
         query = query.filter(
-            Restaurant.name.ilike(f"%{keyword}%")
-            | Restaurant.nearest_station.ilike(f"%{keyword}%")
-            | Restaurant.visit_date.ilike(f"%{keyword}%")
+            Restaurant.name.icontains(keyword, autoescape=True)
+            | Restaurant.nearest_station.icontains(keyword, autoescape=True)
+            | Restaurant.visit_date.icontains(keyword, autoescape=True)
         )
     genre_id = params.get("genre_id")
     if genre_id and str(genre_id).isdigit():
