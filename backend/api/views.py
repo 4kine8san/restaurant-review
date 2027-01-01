@@ -99,7 +99,7 @@ def _apply_filters(query, params):
             | Restaurant.visit_date.icontains(keyword, autoescape=True)
         )
     genre_id = params.get("genre_id")
-    if genre_id and str(genre_id).isdigit():
+    if genre_id and genre_id.isdecimal():
         query = query.filter(Restaurant.genre_id == int(genre_id))
     scene = params.get("scene")
     if scene:
@@ -352,7 +352,7 @@ def photo_upload(request):
     db = _get_db()
     try:
         restaurant_id = request.POST.get("restaurant_id")
-        if not restaurant_id or not str(restaurant_id).isdigit():
+        if not restaurant_id or not restaurant_id.isdecimal():
             return _error(msg.ERR_PHOTO_RESTAURANT_ID)
         restaurant_id = int(restaurant_id)
 
@@ -639,7 +639,7 @@ def restaurant_stats(request):
             data.append({"label": label, "value": val})
 
         if x_axis == "stars":
-            data.sort(key=lambda x: int(x["label"]) if x["label"].isdigit() else 99)
+            data.sort(key=lambda x: int(x["label"]) if x["label"].isdecimal() else 99)
         elif x_axis == "visit_year":
             data.sort(key=lambda x: x["label"])
         elif x_axis == "visit_month":

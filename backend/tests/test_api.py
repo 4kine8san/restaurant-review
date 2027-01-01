@@ -166,6 +166,7 @@ def test_keyword_treats_symbols_literally(client, create, keyword, expected):
         ({"keyword": "該当なし"}, []),
         ({"genre_id": "GENRE"}, ["寿司屋"]),
         ({"genre_id": "abc"}, ["喫茶店", "寿司屋"]),
+        ({"genre_id": "²"}, ["喫茶店", "寿司屋"]),
         ({"keyword": "店", "genre_id": "GENRE"}, []),
         ({"scene": "昼"}, ["喫茶店"]),
         ({"scene": "持ち帰り"}, []),
@@ -362,6 +363,14 @@ def test_list_and_export_do_not_read_images(client, upload, session_factory):
     assert item["photo_count"] == 1
     assert any("FROM photos" in s for s in statements)
     assert not any("image_data" in s or "thumbnail_data" in s for s in statements)
+
+
+@pytest.mark.parametrize("restaurant_id", ["", "abc", "²"])
+def test_photo_needs_numeric_restaurant_id(client, restaurant_id):
+    data = {"restaurant_id": restaurant_id, "photo": make_photo()}
+    response = client.post("/api/photos/", data)
+    assert response.status_code == 400
+    assert response.json()["error"] == msg.ERR_PHOTO_RESTAURANT_ID
 
 
 def test_truncated_photo_is_rejected(upload):
