@@ -14,8 +14,10 @@ export async function uploadPhoto(
   return data;
 }
 
-export async function rotatePhoto(id: number): Promise<void> {
-  await client.put(`/photos/${id}/rotate/`);
+/** 時計回りに 90 度回転し、回転後の角度を返す */
+export async function rotatePhoto(id: number): Promise<number> {
+  const { data } = await client.put<{ rotation: number }>(`/photos/${id}/rotate/`);
+  return data.rotation;
 }
 
 export async function reorderPhotos(photoIds: number[]): Promise<void> {

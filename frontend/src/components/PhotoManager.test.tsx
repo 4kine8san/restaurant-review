@@ -55,6 +55,20 @@ it("回転の応答がアップロードより後に届いても、追加した�
   fireEvent.click(screen.getAllByTitle("回転")[0]);
   drop();
   await finishUpload({ id: 3, sort_order: 2 });
-  await finishRotate(undefined);
+  await finishRotate(90);
   expect(sources()).toEqual(["1/thumb/?v=90", "2/thumb/", "3/thumb/"]);
+});
+
+it("回転中は同じ写真を回転できず、サーバーが返した角度を使う", async () => {
+  const finishRotate = hold(api.rotatePhoto);
+  render(<Page />);
+  const [first, second] = screen.getAllByTitle<HTMLButtonElement>("回転");
+  fireEvent.click(first);
+  fireEvent.click(first);
+  expect(api.rotatePhoto).toHaveBeenCalledTimes(1);
+  expect([first.disabled, second.disabled]).toEqual([true, false]);
+
+  await finishRotate(270);
+  expect(sources()).toEqual(["1/thumb/?v=270", "2/thumb/"]);
+  expect(first.disabled).toBe(false);
 });

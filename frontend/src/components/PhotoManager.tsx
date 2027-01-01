@@ -27,6 +27,7 @@ export default function PhotoManager({ restaurantId, photos, onChange }: Props) 
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [progress, setProgress] = useState("");
+  const [rotatingIds, setRotatingIds] = useState<number[]>([]);
   const [isFileDragging, setIsFileDragging] = useState(false);
 
   // 写真並び替えドラッグ用の状態
@@ -90,15 +91,14 @@ export default function PhotoManager({ restaurantId, photos, onChange }: Props) 
   // ---- 写真操作 ----
 
   const handleRotate = async (photo: PhotoMeta) => {
+    setRotatingIds((ids) => [...ids, photo.id]);
     try {
-      await rotatePhoto(photo.id);
-      onChange((current) =>
-        current.map((p) =>
-          p.id === photo.id ? { ...p, rotation: (photo.rotation + 90) % 360 } : p
-        )
-      );
+      const rotation = await rotatePhoto(photo.id);
+      onChange((current) => current.map((p) => (p.id === photo.id ? { ...p, rotation } : p)));
     } catch (err) {
       setError(err instanceof Error ? err.message : "回転に失敗しました");
+    } finally {
+      setRotatingIds((ids) => ids.filter((id) => id !== photo.id));
     }
   };
 
@@ -254,7 +254,7 @@ export default function PhotoManager({ restaurantId, photos, onChange }: Props) 
                 <button
                   type="button"
                   onClick={() => handleRotate(photo)}
-                  disabled={loading}
+                  disabled={loading || rotatingIds.includes(photo.id)}
                   className="p-1 hover:text-amber-300 disabled:opacity-40"
                   title="回転"
                 >
