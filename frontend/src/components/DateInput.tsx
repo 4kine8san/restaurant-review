@@ -13,10 +13,11 @@ function parseYearMonth(v: string): { year: number; month: number } {
   const parts = v.replace(/-/g, "/").split("/");
   const year = parseInt(parts[0]);
   const month = parseInt(parts[1]);
+  const isValidMonth = month >= 1 && month <= 12; // 数値でなければ false になる
   const now = new Date();
   return {
     year: isNaN(year) ? now.getFullYear() : year,
-    month: isNaN(month) ? now.getMonth() + 1 : month,
+    month: isValidMonth ? month : now.getMonth() + 1,
   };
 }
 
