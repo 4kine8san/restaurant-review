@@ -364,6 +364,13 @@ def test_list_and_export_do_not_read_images(client, upload, session_factory):
     assert not any("image_data" in s or "thumbnail_data" in s for s in statements)
 
 
+def test_truncated_photo_is_rejected(upload):
+    content = make_photo(size=(400, 200)).read()
+    response = upload(SimpleUploadedFile("a.jpg", content[:-100]))
+    assert response.status_code == 400
+    assert response.json()["error"] == msg.ERR_PHOTO_INVALID_FILE
+
+
 def test_broken_photo_is_rejected(upload):
     response = upload(SimpleUploadedFile("a.jpg", b"not an image"))
     assert response.status_code == 400

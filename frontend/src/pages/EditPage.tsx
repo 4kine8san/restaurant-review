@@ -188,6 +188,9 @@ export default function EditPage() {
     }
   };
 
+  // 読み込めていない店を保存すると、既存の内容を空で上書きしてしまう
+  const isLoaded = isNew || restaurantId === Number(id);
+
   const ratingOptions = RATING_OPTIONS.map((v) => ({ value: v, label: String(v.toFixed(1)) }));
   const starOptions = STAR_OPTIONS.map((v) => ({ value: v, label: "★".repeat(v) }));
 
@@ -213,220 +216,226 @@ export default function EditPage() {
           </div>
         )}
 
-        <form onSubmit={handleSubmit} className="space-y-6">
-          <div className="bg-white/90 backdrop-blur-sm rounded-xl shadow p-6 space-y-4">
-            <h2 className="font-semibold text-gray-700 border-b pb-2">基本情報</h2>
+        {!isLoaded && !error && (
+          <div className="text-center py-12 text-gray-400">読み込み中...</div>
+        )}
 
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
-                店名 <span className="text-red-500">*</span>
-              </label>
-              <input
-                type="text"
-                value={form.name}
-                onChange={(e) => set("name", e.target.value)}
-                maxLength={200}
-                required
-                className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-amber-400 text-sm"
-              />
-            </div>
+        {isLoaded && (
+          <form onSubmit={handleSubmit} className="space-y-6">
+            <div className="bg-white/90 backdrop-blur-sm rounded-xl shadow p-6 space-y-4">
+              <h2 className="font-semibold text-gray-700 border-b pb-2">基本情報</h2>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">最寄り駅</label>
-                <input
-                  type="text"
-                  value={form.nearest_station}
-                  onChange={(e) => set("nearest_station", e.target.value)}
-                  maxLength={100}
-                  className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-amber-400 text-sm"
-                />
-              </div>
-              <SelectField
-                label="ジャンル"
-                value={form.genre_id}
-                onChange={(v) => set("genre_id", v ? Number(v) : null)}
-                options={genres.map((g) => ({ value: g.id, label: g.value }))}
-              />
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <SelectField
-                label="利用シーン"
-                value={form.scene}
-                onChange={(v) => set("scene", v)}
-                options={SCENES.map((s) => ({ value: s, label: s }))}
-              />
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">訪問年月日</label>
-                <DateInput
-                  value={form.visit_date}
-                  onChange={(v) => set("visit_date", v)}
-                  className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-amber-400 text-sm"
-                />
-              </div>
-            </div>
-          </div>
-
-          <div className="bg-white/90 backdrop-blur-sm rounded-xl shadow p-6 space-y-4">
-            <div className="flex items-center justify-between border-b pb-2">
-              <h2 className="font-semibold text-gray-700">店舗情報</h2>
-              <button
-                type="button"
-                onClick={handleAutofill}
-                disabled={autofilling || !form.name.trim()}
-                className="px-3 py-1 text-xs bg-blue-50 text-blue-700 border border-blue-200 rounded-lg hover:bg-blue-100 disabled:opacity-40 disabled:cursor-not-allowed"
-              >
-                {autofilling ? "取得中..." : "自動補完"}
-              </button>
-            </div>
-
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">住所</label>
-              <input
-                type="text"
-                value={form.address}
-                onChange={(e) => set("address", e.target.value)}
-                maxLength={300}
-                className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-amber-400 text-sm"
-              />
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">電話番号</label>
-                <input
-                  type="text"
-                  value={form.phone}
-                  onChange={(e) => set("phone", e.target.value)}
-                  maxLength={30}
-                  className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-amber-400 text-sm"
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">定休日</label>
-                <input
-                  type="text"
-                  value={form.regular_holiday}
-                  onChange={(e) => set("regular_holiday", e.target.value)}
-                  maxLength={100}
-                  className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-amber-400 text-sm"
-                />
-              </div>
-            </div>
-
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">営業時間</label>
-              <textarea
-                value={form.business_hours}
-                onChange={(e) => set("business_hours", e.target.value)}
-                rows={2}
-                className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-amber-400 text-sm"
-              />
-            </div>
-          </div>
-
-          <div className="bg-white/90 backdrop-blur-sm rounded-xl shadow p-6 space-y-4">
-            <h2 className="font-semibold text-gray-700 border-b pb-2">評価</h2>
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
-              <SelectField
-                label="星"
-                value={form.stars}
-                onChange={(v) => set("stars", v ? Number(v) : null)}
-                options={starOptions}
-              />
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">
-                  総合評価
-                  <span className="ml-1 text-xs text-gray-400 font-normal">
-                    {hasTabelogRating ? "食べログの値" : "自動計算"}
-                  </span>
+                  店名 <span className="text-red-500">*</span>
                 </label>
-                <div className="w-full border border-gray-200 rounded-lg px-3 py-2 bg-gray-50 text-sm text-gray-500">
-                  {form.rating_overall !== null ? form.rating_overall.toFixed(1) : "-"}
+                <input
+                  type="text"
+                  value={form.name}
+                  onChange={(e) => set("name", e.target.value)}
+                  maxLength={200}
+                  required
+                  className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-amber-400 text-sm"
+                />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">最寄り駅</label>
+                  <input
+                    type="text"
+                    value={form.nearest_station}
+                    onChange={(e) => set("nearest_station", e.target.value)}
+                    maxLength={100}
+                    className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-amber-400 text-sm"
+                  />
+                </div>
+                <SelectField
+                  label="ジャンル"
+                  value={form.genre_id}
+                  onChange={(v) => set("genre_id", v ? Number(v) : null)}
+                  options={genres.map((g) => ({ value: g.id, label: g.value }))}
+                />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <SelectField
+                  label="利用シーン"
+                  value={form.scene}
+                  onChange={(v) => set("scene", v)}
+                  options={SCENES.map((s) => ({ value: s, label: s }))}
+                />
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">訪問年月日</label>
+                  <DateInput
+                    value={form.visit_date}
+                    onChange={(v) => set("visit_date", v)}
+                    className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-amber-400 text-sm"
+                  />
                 </div>
               </div>
-              <SelectField
-                label="料理"
-                value={form.rating_food}
-                onChange={(v) => set("rating_food", v ? Number(v) : null)}
-                options={ratingOptions}
-              />
-              <SelectField
-                label="サービス"
-                value={form.rating_service}
-                onChange={(v) => set("rating_service", v ? Number(v) : null)}
-                options={ratingOptions}
-              />
-              <SelectField
-                label="雰囲気"
-                value={form.rating_atmosphere}
-                onChange={(v) => set("rating_atmosphere", v ? Number(v) : null)}
-                options={ratingOptions}
-              />
-              <SelectField
-                label="CP"
-                value={form.rating_cost_performance}
-                onChange={(v) => set("rating_cost_performance", v ? Number(v) : null)}
-                options={ratingOptions}
-              />
-              <SelectField
-                label="酒・ドリンク"
-                value={form.rating_drinks}
-                onChange={(v) => set("rating_drinks", v ? Number(v) : null)}
-                options={ratingOptions}
-              />
             </div>
-          </div>
 
-          <div className="bg-white/90 backdrop-blur-sm rounded-xl shadow p-6 space-y-4">
-            <h2 className="font-semibold text-gray-700 border-b pb-2">コメント</h2>
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
-                レビューコメント
-              </label>
-              <textarea
-                value={form.review_comment}
-                onChange={(e) => set("review_comment", e.target.value)}
-                rows={4}
-                className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-amber-400 text-sm"
-              />
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">備考</label>
-              <textarea
-                value={form.notes}
-                onChange={(e) => set("notes", e.target.value)}
-                rows={3}
-                className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-amber-400 text-sm"
-              />
-            </div>
-          </div>
-
-          {restaurantId !== null && (
             <div className="bg-white/90 backdrop-blur-sm rounded-xl shadow p-6 space-y-4">
-              <h2 className="font-semibold text-gray-700 border-b pb-2">写真</h2>
-              <PhotoManager restaurantId={restaurantId} photos={photos} onChange={setPhotos} />
-            </div>
-          )}
+              <div className="flex items-center justify-between border-b pb-2">
+                <h2 className="font-semibold text-gray-700">店舗情報</h2>
+                <button
+                  type="button"
+                  onClick={handleAutofill}
+                  disabled={autofilling || !form.name.trim()}
+                  className="px-3 py-1 text-xs bg-blue-50 text-blue-700 border border-blue-200 rounded-lg hover:bg-blue-100 disabled:opacity-40 disabled:cursor-not-allowed"
+                >
+                  {autofilling ? "取得中..." : "自動補完"}
+                </button>
+              </div>
 
-          <div className="flex justify-end gap-3">
-            <button
-              type="button"
-              onClick={() => navigate(-1)}
-              className="px-6 py-2 text-gray-600 hover:text-gray-800"
-            >
-              キャンセル
-            </button>
-            <button
-              type="submit"
-              disabled={saving}
-              className="px-8 py-2 bg-amber-600 text-white rounded-lg hover:bg-amber-700 disabled:opacity-50 font-medium"
-            >
-              {saving ? "保存中..." : "保存"}
-            </button>
-          </div>
-        </form>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">住所</label>
+                <input
+                  type="text"
+                  value={form.address}
+                  onChange={(e) => set("address", e.target.value)}
+                  maxLength={300}
+                  className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-amber-400 text-sm"
+                />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">電話番号</label>
+                  <input
+                    type="text"
+                    value={form.phone}
+                    onChange={(e) => set("phone", e.target.value)}
+                    maxLength={30}
+                    className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-amber-400 text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">定休日</label>
+                  <input
+                    type="text"
+                    value={form.regular_holiday}
+                    onChange={(e) => set("regular_holiday", e.target.value)}
+                    maxLength={100}
+                    className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-amber-400 text-sm"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">営業時間</label>
+                <textarea
+                  value={form.business_hours}
+                  onChange={(e) => set("business_hours", e.target.value)}
+                  rows={2}
+                  className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-amber-400 text-sm"
+                />
+              </div>
+            </div>
+
+            <div className="bg-white/90 backdrop-blur-sm rounded-xl shadow p-6 space-y-4">
+              <h2 className="font-semibold text-gray-700 border-b pb-2">評価</h2>
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
+                <SelectField
+                  label="星"
+                  value={form.stars}
+                  onChange={(v) => set("stars", v ? Number(v) : null)}
+                  options={starOptions}
+                />
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    総合評価
+                    <span className="ml-1 text-xs text-gray-400 font-normal">
+                      {hasTabelogRating ? "食べログの値" : "自動計算"}
+                    </span>
+                  </label>
+                  <div className="w-full border border-gray-200 rounded-lg px-3 py-2 bg-gray-50 text-sm text-gray-500">
+                    {form.rating_overall !== null ? form.rating_overall.toFixed(1) : "-"}
+                  </div>
+                </div>
+                <SelectField
+                  label="料理"
+                  value={form.rating_food}
+                  onChange={(v) => set("rating_food", v ? Number(v) : null)}
+                  options={ratingOptions}
+                />
+                <SelectField
+                  label="サービス"
+                  value={form.rating_service}
+                  onChange={(v) => set("rating_service", v ? Number(v) : null)}
+                  options={ratingOptions}
+                />
+                <SelectField
+                  label="雰囲気"
+                  value={form.rating_atmosphere}
+                  onChange={(v) => set("rating_atmosphere", v ? Number(v) : null)}
+                  options={ratingOptions}
+                />
+                <SelectField
+                  label="CP"
+                  value={form.rating_cost_performance}
+                  onChange={(v) => set("rating_cost_performance", v ? Number(v) : null)}
+                  options={ratingOptions}
+                />
+                <SelectField
+                  label="酒・ドリンク"
+                  value={form.rating_drinks}
+                  onChange={(v) => set("rating_drinks", v ? Number(v) : null)}
+                  options={ratingOptions}
+                />
+              </div>
+            </div>
+
+            <div className="bg-white/90 backdrop-blur-sm rounded-xl shadow p-6 space-y-4">
+              <h2 className="font-semibold text-gray-700 border-b pb-2">コメント</h2>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">
+                  レビューコメント
+                </label>
+                <textarea
+                  value={form.review_comment}
+                  onChange={(e) => set("review_comment", e.target.value)}
+                  rows={4}
+                  className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-amber-400 text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">備考</label>
+                <textarea
+                  value={form.notes}
+                  onChange={(e) => set("notes", e.target.value)}
+                  rows={3}
+                  className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-amber-400 text-sm"
+                />
+              </div>
+            </div>
+
+            {restaurantId !== null && (
+              <div className="bg-white/90 backdrop-blur-sm rounded-xl shadow p-6 space-y-4">
+                <h2 className="font-semibold text-gray-700 border-b pb-2">写真</h2>
+                <PhotoManager restaurantId={restaurantId} photos={photos} onChange={setPhotos} />
+              </div>
+            )}
+
+            <div className="flex justify-end gap-3">
+              <button
+                type="button"
+                onClick={() => navigate(-1)}
+                className="px-6 py-2 text-gray-600 hover:text-gray-800"
+              >
+                キャンセル
+              </button>
+              <button
+                type="submit"
+                disabled={saving}
+                className="px-8 py-2 bg-amber-600 text-white rounded-lg hover:bg-amber-700 disabled:opacity-50 font-medium"
+              >
+                {saving ? "保存中..." : "保存"}
+              </button>
+            </div>
+          </form>
+        )}
       </main>
     </div>
   );

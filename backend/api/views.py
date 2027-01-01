@@ -372,11 +372,11 @@ def photo_upload(request):
         try:
             img = Image.open(io.BytesIO(image_bytes))
             img.verify()
+            # 途中で切れた JPEG は verify を通り、画素を読み込むここで初めて失敗する
+            thumbnail_bytes = _make_thumbnail(image_bytes)
         except Exception as e:
             logger.warning("%s %s 無効な画像ファイル: %s", request.method, request.path, e)
             return _error(msg.ERR_PHOTO_INVALID_FILE)
-
-        thumbnail_bytes = _make_thumbnail(image_bytes)
 
         next_sort_order = (
             db.query(Photo)
