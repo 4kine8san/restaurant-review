@@ -36,6 +36,8 @@ export interface Restaurant {
   regular_holiday: string | null;
   tabelog_id: string | null;
   thumbnail_photo_id: number | null;
+  /** サムネイルの写真を回転した角度 */
+  thumbnail_rotation: number;
   photo_count: number;
   created_at: string | null;
   updated_at: string | null;

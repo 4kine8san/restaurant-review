@@ -28,6 +28,9 @@ ERR_ADMIN_PASSWORD_NOT_SET = "管理者パスワードが設定されていま�
 # 自動補完
 ERR_AUTOFILL_BRAVE_KEY_NOT_SET = "BRAVE_API_KEY が設定されていません"
 ERR_AUTOFILL_GEMINI_KEY_NOT_SET = "GEMINI_API_KEY が設定されていません"
+ERR_AUTOFILL_SEARCH_RATE_LIMIT = (
+    "Brave Search の利用制限に達しました。時間をおいて再試行するか、利用枠を確認してください。"
+)
 ERR_AUTOFILL_DAILY_QUOTA = (
     "Gemini API の1日の無料利用枠を使い切りました。"
     "翌日（日本時間 午後5時頃リセット）に再度お試しください。"

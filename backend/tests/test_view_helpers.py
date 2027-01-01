@@ -172,7 +172,7 @@ def _make_restaurant(**overrides):
 
 
 def _photo(pid, deleted_at=None):
-    return SimpleNamespace(id=pid, deleted_at=deleted_at)
+    return SimpleNamespace(id=pid, rotation=0, deleted_at=deleted_at)
 
 
 class TestSerializeRestaurant:

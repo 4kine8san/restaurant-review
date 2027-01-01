@@ -36,6 +36,18 @@ it("カレンダーは入力済みの月を開き、選んだ日を入力する"
   expect(screen.queryByText("2026年 4月")).toBeNull();
 });
 
+it.each(["2026/13/01", "2026/00/01", "2026"])(
+  "月が正しくない %s では、カレンダーは今月を開く",
+  async (initial) => {
+    const { user, input } = setup(initial);
+    await user.click(screen.getByTitle("カレンダーで選択"));
+    const month = new Date().getMonth() + 1;
+    expect(screen.getByText(`2026年 ${month}月`)).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "5" }));
+    expect(input.value).toBe(`2026/${String(month).padStart(2, "0")}/05`);
+  }
+);
+
 it.each([
   ["2026/01/31", "◀", "2025年 12月", 31],
   ["2026/12/01", "▶", "2027年 1月", 31],

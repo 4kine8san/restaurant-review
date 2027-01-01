@@ -99,7 +99,7 @@ def _apply_filters(query, params):
             | Restaurant.visit_date.icontains(keyword, autoescape=True)
         )
     genre_id = params.get("genre_id")
-    if genre_id and str(genre_id).isdigit():
+    if genre_id and genre_id.isdecimal():
         query = query.filter(Restaurant.genre_id == int(genre_id))
     scene = params.get("scene")
     if scene:
@@ -131,7 +131,7 @@ def _maybe_float(v) -> float | None:
 def _serialize_restaurant(r: Restaurant, include_thumb: bool = True) -> dict:
     active_photos = [p for p in r.photos if p.deleted_at is None]
     # URL は、API の場所を知っているフロントエンドが組み立てる
-    thumbnail_photo_id = active_photos[0].id if include_thumb and active_photos else None
+    thumbnail_photo = active_photos[0] if include_thumb and active_photos else None
     return {
         "id": r.id,
         "name": r.name,
@@ -156,7 +156,8 @@ def _serialize_restaurant(r: Restaurant, include_thumb: bool = True) -> dict:
         "phone": r.phone,
         "business_hours": r.business_hours,
         "regular_holiday": r.regular_holiday,
-        "thumbnail_photo_id": thumbnail_photo_id,
+        "thumbnail_photo_id": thumbnail_photo.id if thumbnail_photo else None,
+        "thumbnail_rotation": thumbnail_photo.rotation if thumbnail_photo else 0,
         "photo_count": len(active_photos),
         "created_at": r.created_at.isoformat() if r.created_at else None,
         "updated_at": r.updated_at.isoformat() if r.updated_at else None,
@@ -352,7 +353,7 @@ def photo_upload(request):
     db = _get_db()
     try:
         restaurant_id = request.POST.get("restaurant_id")
-        if not restaurant_id or not str(restaurant_id).isdigit():
+        if not restaurant_id or not restaurant_id.isdecimal():
             return _error(msg.ERR_PHOTO_RESTAURANT_ID)
         restaurant_id = int(restaurant_id)
 
@@ -639,7 +640,7 @@ def restaurant_stats(request):
             data.append({"label": label, "value": val})
 
         if x_axis == "stars":
-            data.sort(key=lambda x: int(x["label"]) if x["label"].isdigit() else 99)
+            data.sort(key=lambda x: int(x["label"]) if x["label"].isdecimal() else 99)
         elif x_axis == "visit_year":
             data.sort(key=lambda x: x["label"])
         elif x_axis == "visit_month":
@@ -739,11 +740,18 @@ def restaurant_autofill(request):
     if not gemini_key:
         return _error(msg.ERR_AUTOFILL_GEMINI_KEY_NOT_SET, 500)
 
+    query = " ".join(
+        filter(None, [name, nearest_station, "住所", "電話番号", "営業時間", "定休日"])
+    )
     try:
-        query = " ".join(
-            filter(None, [name, nearest_station, "住所", "電話番号", "営業時間", "定休日"])
-        )
         search_text = _brave_search(query, brave_key)
+    except Exception as e:
+        logger.exception("autofill search name=%s", name)
+        if _is_rate_limited(e):
+            return _error(msg.ERR_AUTOFILL_SEARCH_RATE_LIMIT, 503)
+        return _error(msg.ERR_AUTOFILL_FAILED, 500)
+
+    try:
         info = _extract_store_info(search_text, name, gemini_key)
         return JsonResponse(info)
     except Exception as e:

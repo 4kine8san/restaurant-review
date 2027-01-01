@@ -17,16 +17,13 @@ interface Props {
   onChange: Dispatch<SetStateAction<PhotoMeta[]>>;
 }
 
-// サーバー側で回転した画像をブラウザキャッシュ越しに再取得させるための
-// キャッシュバスター。回転量が画像内容と 1:1 対応するので rotation を使う。
-const versioned = (url: string, rotation: number) => (rotation ? `${url}?v=${rotation}` : url);
-
 export default function PhotoManager({ restaurantId, photos, onChange }: Props) {
   const fileRef = useRef<HTMLInputElement>(null);
   const [preview, setPreview] = useState<PhotoMeta | null>(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [progress, setProgress] = useState("");
+  const [rotatingIds, setRotatingIds] = useState<number[]>([]);
   const [isFileDragging, setIsFileDragging] = useState(false);
 
   // 写真並び替えドラッグ用の状態
@@ -90,15 +87,14 @@ export default function PhotoManager({ restaurantId, photos, onChange }: Props) 
   // ---- 写真操作 ----
 
   const handleRotate = async (photo: PhotoMeta) => {
+    setRotatingIds((ids) => [...ids, photo.id]);
     try {
-      await rotatePhoto(photo.id);
-      onChange((current) =>
-        current.map((p) =>
-          p.id === photo.id ? { ...p, rotation: (photo.rotation + 90) % 360 } : p
-        )
-      );
+      const rotation = await rotatePhoto(photo.id);
+      onChange((current) => current.map((p) => (p.id === photo.id ? { ...p, rotation } : p)));
     } catch (err) {
       setError(err instanceof Error ? err.message : "回転に失敗しました");
+    } finally {
+      setRotatingIds((ids) => ids.filter((id) => id !== photo.id));
     }
   };
 
@@ -230,7 +226,7 @@ export default function PhotoManager({ restaurantId, photos, onChange }: Props) 
                 .join(" ")}
             >
               <img
-                src={versioned(thumbUrl(photo.id), photo.rotation)}
+                src={thumbUrl(photo.id, photo.rotation)}
                 alt={`写真${i + 1}`}
                 className="w-full aspect-square object-cover"
                 onClick={() => !isSortingRef.current && setPreview(photo)}
@@ -254,7 +250,7 @@ export default function PhotoManager({ restaurantId, photos, onChange }: Props) 
                 <button
                   type="button"
                   onClick={() => handleRotate(photo)}
-                  disabled={loading}
+                  disabled={loading || rotatingIds.includes(photo.id)}
                   className="p-1 hover:text-amber-300 disabled:opacity-40"
                   title="回転"
                 >
@@ -291,7 +287,7 @@ export default function PhotoManager({ restaurantId, photos, onChange }: Props) 
             onClick={() => setPreview(null)}
           >
             <img
-              src={versioned(photoUrl(preview.id), preview.rotation)}
+              src={photoUrl(preview.id, preview.rotation)}
               alt="原寸表示"
               className="max-h-[90vh] max-w-[90vw] object-contain"
               onClick={(e) => e.stopPropagation()}
