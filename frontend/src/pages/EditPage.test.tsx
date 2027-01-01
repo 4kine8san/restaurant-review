@@ -114,6 +114,21 @@ it("保存に失敗したら、入力を残したまま理由を表示する", a
   expect(field("店名").value).toBe("寿司屋");
 });
 
+it("読み込みが終わるまで、失敗したときはその後も、保存できない", async () => {
+  let fail!: () => void;
+  vi.mocked(api.getRestaurant).mockReturnValue(
+    new Promise((_, reject) => (fail = () => reject(new Error())))
+  );
+  open("/restaurants/1/edit");
+  expect(screen.getByText("読み込み中...")).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "保存" })).toBeNull();
+
+  fail();
+  expect(await screen.findByText("データの取得に失敗しました")).toBeTruthy();
+  expect(screen.queryByText("読み込み中...")).toBeNull();
+  expect(screen.queryByRole("button", { name: "保存" })).toBeNull();
+});
+
 it("自動補完は、見つかった項目だけを上書きする", async () => {
   vi.mocked(api.autofillRestaurant).mockResolvedValue({
     address: "東京都新宿区",
