@@ -6,6 +6,9 @@ const client = axios.create({ baseURL: API_BASE_URL });
 client.interceptors.response.use(
   (res) => res,
   (err) => {
+    // 画面が条件を変えて取り消した通信は、失敗ではない
+    if (axios.isCancel(err)) return Promise.reject(err);
+
     const method = err.config?.method?.toUpperCase() ?? "";
     const url = err.config?.url ?? "";
     const status = err.response?.status;

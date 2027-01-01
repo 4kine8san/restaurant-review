@@ -96,7 +96,15 @@ class TestRestaurantCreate:
 
     @pytest.mark.parametrize("scene", ["朝", "昼", "夜", "持ち帰り", "その他", ""])
     def test_scene_valid_values(self, scene):
-        assert RestaurantCreate(name="店", scene=scene).scene == scene
+        assert RestaurantCreate(name="店", scene=scene).scene == (scene or None)
+
+    @pytest.mark.parametrize("schema", [RestaurantCreate, RestaurantUpdate])
+    def test_blank_optional_text_becomes_none(self, schema):
+        texts = [k for k, f in schema.model_fields.items() if f.annotation == str | None]
+        blank = schema(name="店", **{k: "" for k in texts if k != "name"})
+        assert {k: v for k, v in blank.model_dump().items() if v == ""} == {}
+        assert schema(name="店", notes=" ").notes is None
+        assert schema(name="店", notes=" メモ").notes == " メモ"
 
     def test_scene_none_allowed(self):
         assert RestaurantCreate(name="店", scene=None).scene is None

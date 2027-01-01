@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import { listRestaurants, deleteRestaurant, exportUrl } from "../api/restaurants";
 import { listMasters } from "../api/masters";
@@ -26,34 +26,40 @@ export default function ListPage({ isAdmin, onLogout, onLogin }: Props) {
   const [loading, setLoading] = useState(false);
   const [showLogin, setShowLogin] = useState(false);
   const [keyword, setKeyword] = useState(state.params.keyword ?? "");
+  const [reloadCount, setReloadCount] = useState(0);
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    setError("");
-    try {
-      const result = await listRestaurants(state.params);
-      setRestaurants(result.items);
-      setTotal(result.total);
-      setPerPage(result.per_page);
-      if (result.page !== (state.params.page ?? 1)) {
-        update({ params: { ...state.params, page: result.page } });
+  useEffect(() => {
+    // 条件を続けて切り替えたとき、前の条件の応答で上書きしない
+    const controller = new AbortController();
+    const { signal } = controller;
+    const load = async () => {
+      setLoading(true);
+      setError("");
+      try {
+        const result = await listRestaurants(state.params, signal);
+        if (signal.aborted) return;
+        setRestaurants(result.items);
+        setTotal(result.total);
+        setPerPage(result.per_page);
+        if (result.page !== (state.params.page ?? 1)) {
+          update({ params: { ...state.params, page: result.page } });
+        }
+      } catch (err) {
+        if (signal.aborted) return;
+        setError(err instanceof Error ? err.message : "データ取得に失敗しました");
+      } finally {
+        if (!signal.aborted) setLoading(false);
       }
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "データ取得に失敗しました");
-    } finally {
-      setLoading(false);
-    }
-  }, [state.params, update]);
+    };
+    load();
+    return () => controller.abort();
+  }, [state.params, update, reloadCount]);
 
   useEffect(() => {
     listMasters("genre")
       .then(setGenres)
       .catch(() => setError("ジャンルの取得に失敗しました"));
   }, []);
-
-  useEffect(() => {
-    load();
-  }, [load]);
 
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();
@@ -63,7 +69,7 @@ export default function ListPage({ isAdmin, onLogout, onLogin }: Props) {
   const handleDelete = async (id: number) => {
     try {
       await deleteRestaurant(id);
-      load();
+      setReloadCount((count) => count + 1);
     } catch (err) {
       setError(err instanceof Error ? err.message : "削除に失敗しました");
     }

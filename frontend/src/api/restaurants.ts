@@ -15,8 +15,11 @@ export interface ListParams {
   page?: number;
 }
 
-export async function listRestaurants(params: ListParams): Promise<RestaurantListResponse> {
-  const { data } = await client.get<RestaurantListResponse>("/restaurants/", { params });
+export async function listRestaurants(
+  params: ListParams,
+  signal?: AbortSignal
+): Promise<RestaurantListResponse> {
+  const { data } = await client.get<RestaurantListResponse>("/restaurants/", { params, signal });
   return data;
 }
 

@@ -9,6 +9,7 @@ ERR_INVALID_PARAMS = "パラメータが不正です"
 # レストラン
 ERR_RESTAURANT_NOT_FOUND = "レストランが見つかりません"
 ERR_RESTAURANT_NAME_REQUIRED = "店名は必須です"
+ERR_GENRE_NOT_FOUND = "ジャンルが見つかりません"
 
 # 写真
 ERR_PHOTO_NOT_FOUND = "写真が見つかりません"

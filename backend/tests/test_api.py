@@ -106,6 +106,31 @@ def test_invalid_field_is_explained(send):
     assert list(response.json()["details"]) == ["stars"]
 
 
+def test_unknown_genre_is_rejected(session_factory, client, send, create, genre):
+    with session_factory() as db:
+        other = Master(category="scene", value="夜", sort_order=1)
+        db.add(other)
+        db.commit()
+        other_id = other.id
+    pk = create("寿司屋", genre_id=genre)
+    for genre_id in (999, other_id):
+        for method, path in (("post", "restaurants/"), ("put", f"restaurants/{pk}/")):
+            response = send(method, path, {"name": "店", "genre_id": genre_id})
+            assert response.status_code == 400
+            assert response.json()["details"] == {"genre_id": "ジャンルが見つかりません"}
+    assert list_names(client) == ["寿司屋"]
+
+    assert send("put", f"restaurants/{pk}/", {"genre_id": None}).status_code == 200
+
+
+def test_restaurant_with_deleted_genre_can_be_saved(session_factory, send, create, genre):
+    pk = create(genre_id=genre)
+    with session_factory() as db:
+        db.get(Master, genre).deleted_at = datetime(2026, 1, 1)
+        db.commit()
+    assert send("put", f"restaurants/{pk}/", {"genre_id": genre, "stars": 5}).status_code == 200
+
+
 @pytest.mark.parametrize(
     ("method", "path"),
     [

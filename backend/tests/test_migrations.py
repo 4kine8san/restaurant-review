@@ -64,3 +64,18 @@ def test_existing_tabelog_ratings_are_marked(engine):
     with engine.connect() as connection:
         rows = connection.execute(text("SELECT id FROM restaurants WHERE is_overall_from_tabelog"))
         assert rows.scalars().all() == [1]
+
+
+def test_blank_text_becomes_null(engine):
+    upgrade("0006")
+    with engine.begin() as connection:
+        connection.execute(
+            text("""
+                INSERT INTO restaurants (id, name, scene, visit_date, notes)
+                VALUES (1, '店', '', ' ', 'メモ')
+            """)
+        )
+    upgrade("head")
+    with engine.connect() as connection:
+        row = connection.execute(text("SELECT scene, visit_date, notes, phone FROM restaurants"))
+        assert row.one() == (None, None, "メモ", None)
