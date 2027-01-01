@@ -80,7 +80,7 @@ export default function DetailPage({ isAdmin }: Props) {
           <div className="flex flex-wrap gap-6">
             {r.thumbnail_photo_id !== null && (
               <img
-                src={thumbUrl(r.thumbnail_photo_id)}
+                src={thumbUrl(r.thumbnail_photo_id, r.thumbnail_rotation)}
                 alt={r.name}
                 className="w-48 h-48 object-cover rounded-lg"
               />
@@ -129,7 +129,7 @@ export default function DetailPage({ isAdmin }: Props) {
               {r.photos.map((p) => (
                 <img
                   key={p.id}
-                  src={thumbUrl(p.id)}
+                  src={thumbUrl(p.id, p.rotation)}
                   alt="写真"
                   className="w-full aspect-square object-cover rounded-lg"
                 />

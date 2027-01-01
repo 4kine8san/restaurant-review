@@ -60,7 +60,7 @@ export default function RestaurantCard({ restaurant: r, displayMode, isAdmin, on
     >
       {r.thumbnail_photo_id !== null ? (
         <img
-          src={thumbUrl(r.thumbnail_photo_id)}
+          src={thumbUrl(r.thumbnail_photo_id, r.thumbnail_rotation)}
           alt={r.name}
           className={`w-full ${thumbSize} object-cover`}
         />

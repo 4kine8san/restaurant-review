@@ -131,7 +131,7 @@ def _maybe_float(v) -> float | None:
 def _serialize_restaurant(r: Restaurant, include_thumb: bool = True) -> dict:
     active_photos = [p for p in r.photos if p.deleted_at is None]
     # URL は、API の場所を知っているフロントエンドが組み立てる
-    thumbnail_photo_id = active_photos[0].id if include_thumb and active_photos else None
+    thumbnail_photo = active_photos[0] if include_thumb and active_photos else None
     return {
         "id": r.id,
         "name": r.name,
@@ -156,7 +156,8 @@ def _serialize_restaurant(r: Restaurant, include_thumb: bool = True) -> dict:
         "phone": r.phone,
         "business_hours": r.business_hours,
         "regular_holiday": r.regular_holiday,
-        "thumbnail_photo_id": thumbnail_photo_id,
+        "thumbnail_photo_id": thumbnail_photo.id if thumbnail_photo else None,
+        "thumbnail_rotation": thumbnail_photo.rotation if thumbnail_photo else 0,
         "photo_count": len(active_photos),
         "created_at": r.created_at.isoformat() if r.created_at else None,
         "updated_at": r.updated_at.isoformat() if r.updated_at else None,

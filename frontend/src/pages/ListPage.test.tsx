@@ -13,7 +13,12 @@ vi.mock("../api/restaurants", async (importOriginal) => ({
 }));
 vi.mock("../api/masters", () => ({ listMasters: async () => [] }));
 
-const RESTAURANT = { id: 1, name: "寿司屋", thumbnail_photo_id: 7 } as Restaurant;
+const RESTAURANT = {
+  id: 1,
+  name: "寿司屋",
+  thumbnail_photo_id: 7,
+  thumbnail_rotation: 90,
+} as Restaurant;
 
 beforeEach(() => {
   sessionStorage.clear();
@@ -78,5 +83,5 @@ it("削除したら一覧を取得し直す", async () => {
 it("写真のある店だけにサムネイルを表示する", async () => {
   await open();
   const images = screen.getAllByRole<HTMLImageElement>("img");
-  expect(images.map((i) => i.getAttribute("src"))).toEqual(["/api/photos/7/thumb/"]);
+  expect(images.map((i) => i.getAttribute("src"))).toEqual(["/api/photos/7/thumb/?v=90"]);
 });

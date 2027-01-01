@@ -349,6 +349,8 @@ def test_rotate_turns_photo_and_thumbnail(client, upload):
     for rotation, size in [(90, (20, 40)), (180, (40, 20)), (270, (20, 40)), (0, (40, 20))]:
         assert client.put(f"/api/photos/{pk}/rotate/").json()["rotation"] == rotation
         assert image_size(client, pk) == image_size(client, f"{pk}/thumb") == size
+        [item] = client.get("/api/restaurants/").json()["items"]
+        assert item["thumbnail_rotation"] == rotation
 
 
 def test_list_and_export_do_not_read_images(client, upload, session_factory):

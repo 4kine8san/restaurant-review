@@ -28,10 +28,13 @@ export async function deletePhoto(id: number): Promise<void> {
   await client.delete(`/photos/${id}/`);
 }
 
-export function photoUrl(id: number): string {
-  return `${API_BASE_URL}/photos/${id}/`;
+// 回転すると同じ URL のまま画像が変わるため、角度を付けてブラウザーに取り直させる
+const versioned = (url: string, rotation: number) => (rotation ? `${url}?v=${rotation}` : url);
+
+export function photoUrl(id: number, rotation: number): string {
+  return versioned(`${API_BASE_URL}/photos/${id}/`, rotation);
 }
 
-export function thumbUrl(id: number): string {
-  return `${API_BASE_URL}/photos/${id}/thumb/`;
+export function thumbUrl(id: number, rotation: number): string {
+  return versioned(`${API_BASE_URL}/photos/${id}/thumb/`, rotation);
 }
