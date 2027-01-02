@@ -26,10 +26,14 @@ function normalizeDate(raw: string): string {
   if (digits.length === 8) {
     return `${digits.slice(0, 4)}/${digits.slice(4, 6)}/${digits.slice(6, 8)}`;
   }
-  if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) {
-    return raw.replace(/-/g, "/");
-  }
-  return raw;
+  // 文字列のまま並べ替えや検索をするため、月と日は 2 桁にそろえる。日は省略できる
+  const match = raw.trim().match(/^(\d{4})[/-](\d{1,2})(?:[/-](\d{1,2}))?$/);
+  if (!match) return raw;
+  const [, year, month, day] = match;
+  return [year, month, day]
+    .filter(Boolean)
+    .map((part) => part.padStart(2, "0"))
+    .join("/");
 }
 
 export default function DateInput({ value, onChange, className }: Props) {
