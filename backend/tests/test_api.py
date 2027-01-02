@@ -283,7 +283,7 @@ def test_stats_ratings_ignore_unrated(stats, create):
     create(scene="夜", rating_overall=3.5)
     create(scene="夜")
     create(scene="昼")
-    assert stats("scene", "rating_avg") == [("夜", 3.75), ("昼", 0.0)]
+    assert stats("scene", "rating_avg") == [("夜", 3.75)]
     assert stats("scene", "rating_sum") == [("夜", 7.5), ("昼", 0.0)]
 
 

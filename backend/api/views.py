@@ -631,10 +631,12 @@ def restaurant_stats(request):
 
         data = []
         for label, values in groups.items():
+            if y_axis == "rating_avg" and not values:
+                continue  # 評価が 1 件も無いと平均を出せず、0 では最低の評価に見えるため
             if y_axis == "count":
                 val = float(len(values))
             elif y_axis == "rating_avg":
-                val = round(sum(values) / len(values), 2) if values else 0.0
+                val = round(sum(values) / len(values), 2)
             else:  # rating_sum
                 val = round(sum(values), 1)
             data.append({"label": label, "value": val})
