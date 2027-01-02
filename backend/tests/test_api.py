@@ -283,7 +283,7 @@ def test_stats_ratings_ignore_unrated(stats, create):
     create(scene="夜", rating_overall=3.5)
     create(scene="夜")
     create(scene="昼")
-    assert stats("scene", "rating_avg") == [("夜", 3.75), ("昼", 0.0)]
+    assert stats("scene", "rating_avg") == [("夜", 3.75)]
     assert stats("scene", "rating_sum") == [("夜", 7.5), ("昼", 0.0)]
 
 
@@ -342,6 +342,21 @@ def test_photos_are_reordered_and_deleted(client, send, upload):
     body = client.get(detail).json()
     assert [p["id"] for p in body["photos"]] == [first]
     assert body["thumbnail_photo_id"] == first
+
+
+@pytest.mark.parametrize(
+    ("image_format", "mime_type"),
+    [("JPEG", "image/jpeg"), ("MPO", "image/jpeg"), ("PNG", "image/png"), ("WEBP", "image/webp")],
+)
+def test_photo_is_served_as_its_own_format(client, upload, image_format, mime_type):
+    buffer = io.BytesIO()
+    options = {"save_all": True, "append_images": [Image.new("RGB", (8, 8))]}
+    Image.new("RGB", (40, 20)).save(
+        buffer, image_format, **(options if image_format == "MPO" else {})
+    )
+    pk = upload(SimpleUploadedFile("photo", buffer.getvalue())).json()["id"]
+    assert client.get(f"/api/photos/{pk}/")["Content-Type"] == mime_type
+    assert client.get(f"/api/photos/{pk}/thumb/")["Content-Type"] == "image/jpeg"
 
 
 def test_rotate_turns_photo_and_thumbnail(client, upload):
