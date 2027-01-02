@@ -344,6 +344,21 @@ def test_photos_are_reordered_and_deleted(client, send, upload):
     assert body["thumbnail_photo_id"] == first
 
 
+@pytest.mark.parametrize(
+    ("image_format", "mime_type"),
+    [("JPEG", "image/jpeg"), ("MPO", "image/jpeg"), ("PNG", "image/png"), ("WEBP", "image/webp")],
+)
+def test_photo_is_served_as_its_own_format(client, upload, image_format, mime_type):
+    buffer = io.BytesIO()
+    options = {"save_all": True, "append_images": [Image.new("RGB", (8, 8))]}
+    Image.new("RGB", (40, 20)).save(
+        buffer, image_format, **(options if image_format == "MPO" else {})
+    )
+    pk = upload(SimpleUploadedFile("photo", buffer.getvalue())).json()["id"]
+    assert client.get(f"/api/photos/{pk}/")["Content-Type"] == mime_type
+    assert client.get(f"/api/photos/{pk}/thumb/")["Content-Type"] == "image/jpeg"
+
+
 def test_rotate_turns_photo_and_thumbnail(client, upload):
     pk = upload().json()["id"]
     for rotation, size in [(90, (20, 40)), (180, (40, 20)), (270, (20, 40)), (0, (40, 20))]:

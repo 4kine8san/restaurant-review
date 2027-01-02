@@ -90,6 +90,14 @@ def _make_thumbnail(image_bytes: bytes) -> bytes:
     return buf.getvalue()
 
 
+def _image_mime_type(image_bytes: bytes) -> str:
+    img = Image.open(io.BytesIO(image_bytes))
+    # MPO は複数の画像を含む JPEG。image/mpo では表示できないブラウザーがある
+    if img.format == "MPO":
+        return "image/jpeg"
+    return img.get_format_mimetype() or "application/octet-stream"
+
+
 def _apply_filters(query, params):
     keyword = params.get("keyword", "").strip()
     if keyword:
@@ -420,7 +428,7 @@ def photo_detail(request, pk: int):
             db.commit()
             return JsonResponse({"ok": True})
 
-        return HttpResponse(photo.image_data, content_type="image/jpeg")
+        return HttpResponse(photo.image_data, content_type=_image_mime_type(photo.image_data))
     except Exception:
         logger.exception("%s %s", request.method, request.path)
         db.rollback()
